@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { apiGetPdfLinks, apiGetPdfMeta, apiListPdfs } from '../api/client';
+import { useObjectsStore } from './useObjectsStore';
+import { useCardsStore } from './useCardsStore';
 import type {
   InternalLinkItem,
   NormalizedBBox,
@@ -66,6 +68,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   initLibrary: async (initialPdfFromUrl) => {
     set({ loading: true, error: null });
     try {
+      void useObjectsStore.getState().refreshSiyuanStatus();
       const items = await apiListPdfs();
       set({ pdfList: items });
       const target =
@@ -97,10 +100,12 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
       currentScrollTop: 0,
     });
     try {
-      const [meta, linksRes] = await Promise.all([
+      const [meta, linksRes, promotedObjs] = await Promise.all([
         apiGetPdfMeta(pdf),
         apiGetPdfLinks(pdf),
+        useObjectsStore.getState().loadObjectsForPdf(pdf),
       ]);
+      useCardsStore.getState().syncAllCardsWithObjects(promotedObjs);
       const grouped: Record<number, InternalLinkItem[]> = {};
       for (const item of linksRes.links) {
         if (!grouped[item.source_page]) {

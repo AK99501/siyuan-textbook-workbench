@@ -1,19 +1,31 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  BookmarkCheck,
+  BookmarkPlus,
   ChevronDown,
   ChevronUp,
   Compass,
+  ExternalLink,
   Maximize2,
+  Pencil,
   Pin,
   X,
 } from 'lucide-react';
 import { getPdfSliceUrl } from '../../api/client';
 import { useCardsStore } from '../../store/useCardsStore';
+import { useObjectsStore } from '../../store/useObjectsStore';
 import { useReaderStore } from '../../store/useReaderStore';
 import { useStackStore } from '../../store/useStackStore';
-import type { ContextCardItem, InternalLinkItem } from '../../types/workbench';
+import {
+  TB_OBJECT_TYPE_META,
+  type ContextCardItem,
+  type InternalLinkItem,
+  type TbObjectType,
+} from '../../types/workbench';
+import { DependencyBar } from './DependencyBar';
+import { NoteQuickEdit } from './NoteQuickEdit';
 
 interface ContextCardProps {
   card: ContextCardItem;
@@ -36,24 +48,26 @@ export const ContextCard: React.FC<ContextCardProps> = ({
     adjustSliceBBox,
     setActiveCard,
     openOrFocusCard,
+    bindPromotedToCard,
+    updateCardMetaLocal,
   } = useCardsStore();
-  const {
-    linksByPage,
-    currentPage,
-    currentScrollTop,
-    requestScrollTo,
-  } = useReaderStore();
+  const { promoteOrSaveObject, patchPromotedObject } = useObjectsStore();
+  const { linksByPage, currentPage, currentScrollTop, requestScrollTo } =
+    useReaderStore();
   const { pushJump } = useStackStore();
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [imgLoading, setImgLoading] = useState(true);
+  const [promoting, setPromoting] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [labelDraft, setLabelDraft] = useState(card.label);
 
   const sliceUrl = useMemo(
     () => getPdfSliceUrl(card.pdf, card.targetPage, card.bbox, 300),
     [card.pdf, card.targetPage, card.bbox]
   );
 
-  // 计算落在该光学切片区域内的二级 hyperref 热区（支持在右侧卡片内直接点击依赖的定义/前置公式链式展开！）
+  // 二级 hyperref 热区：支持在右侧光学切片内部继续点击上游引用链式展开
   const nestedHotspots = useMemo(() => {
     const pageLinks = linksByPage[card.targetPage] || [];
     const [bx0, by0, bx1, by1] = card.bbox;
@@ -80,6 +94,109 @@ export const ContextCard: React.FC<ContextCardProps> = ({
       });
   }, [linksByPage, card.targetPage, card.bbox]);
 
+  const ensureCardPromoted = useCallback(
+    async (targetCard: ContextCardItem): Promise<string> => {
+      if (targetCard.blockId) return targetCard.blockId;
+      const promoted = await promoteOrSaveObject({
+        pdf: targetCard.pdf,
+        type: targetCard.objType,
+        label: targetCard.label,
+        page: targetCard.targetPage,
+        bbox: targetCard.bbox,
+        deps: targetCard.deps,
+        note_md: targetCard.noteMd,
+      });
+      bindPromotedToCard(targetCard.cardId, promoted);
+      return promoted.block_id;
+    },
+    [promoteOrSaveObject, bindPromotedToCard]
+  );
+
+  const handlePromoteClick = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (promoting || card.blockId) return;
+    setPromoting(true);
+    try {
+      await ensureCardPromoted(card);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '转正写入思源失败');
+    } finally {
+      setPromoting(false);
+    }
+  };
+
+  const handleTypeChange = async (nextType: TbObjectType) => {
+    updateCardMetaLocal(card.cardId, { objType: nextType });
+    if (card.blockId) {
+      try {
+        const updated = await patchPromotedObject(card.blockId, {
+          type: nextType,
+        });
+        bindPromotedToCard(card.cardId, updated);
+      } catch (err) {
+        alert(err instanceof Error ? err.message : '同步类型至思源失败');
+      }
+    }
+  };
+
+  const handleCommitRename = async () => {
+    setRenaming(false);
+    const trimmed = labelDraft.trim();
+    if (!trimmed || trimmed === card.label) {
+      setLabelDraft(card.label);
+      return;
+    }
+    updateCardMetaLocal(card.cardId, { label: trimmed });
+    if (card.blockId) {
+      try {
+        const updated = await patchPromotedObject(card.blockId, {
+          label: trimmed,
+        });
+        bindPromotedToCard(card.cardId, updated);
+      } catch (err) {
+        alert(err instanceof Error ? err.message : '同步标题至思源失败');
+      }
+    }
+  };
+
+  const handleAdjustCrop = async (
+    edge: 'top' | 'bottom',
+    delta: number
+  ) => {
+    setImgLoading(true);
+    const nextBBox = adjustSliceBBox(card.cardId, edge, delta);
+    if (card.blockId && nextBBox) {
+      try {
+        const updated = await patchPromotedObject(card.blockId, {
+          bbox: nextBBox,
+        });
+        bindPromotedToCard(card.cardId, updated);
+      } catch {
+        // 静默容忍快速连续微调，下次保存同步
+      }
+    }
+  };
+
+  const handleSaveNote = async (noteMd: string) => {
+    if (card.blockId) {
+      const updated = await patchPromotedObject(card.blockId, {
+        note_md: noteMd,
+      });
+      bindPromotedToCard(card.cardId, updated);
+    } else {
+      const promoted = await promoteOrSaveObject({
+        pdf: card.pdf,
+        type: card.objType,
+        label: card.label,
+        page: card.targetPage,
+        bbox: card.bbox,
+        deps: card.deps,
+        note_md: noteMd,
+      });
+      bindPromotedToCard(card.cardId, promoted);
+    }
+  };
+
   const handleNestedClick = (link: InternalLinkItem) => {
     const nextCard = openOrFocusCard({
       pdf: card.pdf,
@@ -103,7 +220,6 @@ export const ContextCard: React.FC<ContextCardProps> = ({
   };
 
   const handleLocateInMainView = () => {
-    // 主视图跳转前先将当前阅读位置记入回跳栈，确保随时一键回原处
     pushJump({
       originTitle: `阅读点 p.${currentPage}`,
       targetTitle: `主视图定位: ${card.label} (p.${card.targetPage})`,
@@ -119,12 +235,14 @@ export const ContextCard: React.FC<ContextCardProps> = ({
     });
   };
 
+  const typeColor = TB_OBJECT_TYPE_META[card.objType]?.color || '#2563eb';
+
   return (
     <article
       id={`wb-card-${card.cardId}`}
       className={`wb-card ${isActive ? 'active' : ''} ${
         card.pinned ? 'pinned' : ''
-      }`}
+      } ${card.blockId ? 'promoted' : ''}`}
       onClick={() => setActiveCard(card.cardId)}
     >
       <header className="wb-card-header">
@@ -135,17 +253,96 @@ export const ContextCard: React.FC<ContextCardProps> = ({
               e.stopPropagation();
               togglePin(card.cardId);
             }}
-            title={card.pinned ? '取消固定' : '固定卡片（清空临时卡时保留）'}
+            title={card.pinned ? '取消固定' : '固定卡片'}
           >
             <Pin size={13} />
           </button>
-          <span className="wb-card-label" title={card.label}>
-            {card.label}
-          </span>
+
+          <select
+            className="card-type-select"
+            style={{ borderColor: typeColor, color: typeColor }}
+            value={card.objType}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => void handleTypeChange(e.target.value as TbObjectType)}
+            title="设置对象类型 (custom-tb-type)"
+          >
+            {Object.entries(TB_OBJECT_TYPE_META).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+
+          {renaming ? (
+            <input
+              className="card-rename-input"
+              value={labelDraft}
+              autoFocus
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => setLabelDraft(e.target.value)}
+              onBlur={() => void handleCommitRename()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void handleCommitRename();
+                if (e.key === 'Escape') {
+                  setLabelDraft(card.label);
+                  setRenaming(false);
+                }
+              }}
+            />
+          ) : (
+            <span
+              className="wb-card-label"
+              title={`${card.label}（双击重命名）`}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                setLabelDraft(card.label);
+                setRenaming(true);
+              }}
+            >
+              {card.label}
+            </span>
+          )}
+
+          <button
+            className="card-icon-btn tiny"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLabelDraft(card.label);
+              setRenaming(true);
+            }}
+            title="编辑对象编号/标题 (custom-tb-label)"
+          >
+            <Pencil size={11} />
+          </button>
+
           <span className="wb-card-page-tag">p.{card.targetPage}</span>
         </div>
 
         <div className="wb-card-actions">
+          {card.blockId ? (
+            <a
+              className="open-siyuan-link-btn"
+              href={card.siyuanUri || `siyuan://blocks/${card.blockId}`}
+              onClick={(e) => e.stopPropagation()}
+              title={`已在思源转正 (${card.blockId})\n点击通过 siyuan:// 协议在思源本体中打开排版`}
+            >
+              <BookmarkCheck size={12} />
+              <span>在思源打开</span>
+              <ExternalLink size={11} />
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="promote-siyuan-btn"
+              disabled={promoting}
+              onClick={(e) => void handlePromoteClick(e)}
+              title="按需转正：在思源教材结构索引文档中创建原生块并写入 custom-tb-* 属性"
+            >
+              <BookmarkPlus size={12} />
+              <span>{promoting ? '转正中...' : '转正思源'}</span>
+            </button>
+          )}
+
           <button
             className="card-icon-btn"
             disabled={index === 0}
@@ -194,7 +391,7 @@ export const ContextCard: React.FC<ContextCardProps> = ({
               e.stopPropagation();
               removeCard(card.cardId);
             }}
-            title="关闭此卡片"
+            title="从当前右侧工作台收起卡片（不影响已转正的思源块）"
           >
             <X size={14} />
           </button>
@@ -203,8 +400,11 @@ export const ContextCard: React.FC<ContextCardProps> = ({
 
       {!card.collapsed && (
         <div className="wb-card-body">
+          {/* 1. 高清 PDF 局部光学切片区 */}
           <div className="optical-slice-wrapper">
-            {imgLoading && <div className="slice-skeleton">正在渲染 300 DPI 高清切片...</div>}
+            {imgLoading && (
+              <div className="slice-skeleton">正在渲染 300 DPI 高清切片...</div>
+            )}
             <div className="slice-image-stage">
               <img
                 src={sliceUrl}
@@ -213,24 +413,26 @@ export const ContextCard: React.FC<ContextCardProps> = ({
                 onLoad={() => setImgLoading(false)}
                 onDoubleClick={() => setLightboxOpen(true)}
               />
-              {nestedHotspots.map(({ link, relLeft, relTop, relWidth, relHeight }) => (
-                <button
-                  key={link.link_id}
-                  type="button"
-                  className="nested-slice-hotspot"
-                  style={{
-                    left: `${relLeft}%`,
-                    top: `${relTop}%`,
-                    width: `${Math.max(1.2, relWidth)}%`,
-                    height: `${Math.max(4, relHeight)}%`,
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleNestedClick(link);
-                  }}
-                  title={`链式展开依赖: ${link.hint_label} (第 ${link.target_page} 页)`}
-                />
-              ))}
+              {nestedHotspots.map(
+                ({ link, relLeft, relTop, relWidth, relHeight }) => (
+                  <button
+                    key={link.link_id}
+                    type="button"
+                    className="nested-slice-hotspot"
+                    style={{
+                      left: `${relLeft}%`,
+                      top: `${relTop}%`,
+                      width: `${Math.max(1.2, relWidth)}%`,
+                      height: `${Math.max(4, relHeight)}%`,
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleNestedClick(link);
+                    }}
+                    title={`链式展开依赖: ${link.hint_label} (第 ${link.target_page} 页)`}
+                  />
+                )
+              )}
             </div>
 
             <div className="slice-crop-toolbar">
@@ -238,20 +440,14 @@ export const ContextCard: React.FC<ContextCardProps> = ({
                 <span className="crop-hint">上界:</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setImgLoading(true);
-                    adjustSliceBBox(card.cardId, 'top', -0.04);
-                  }}
+                  onClick={() => void handleAdjustCrop('top', -0.04)}
                   title="向上扩展切片上边界"
                 >
                   ▲ 扩展
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setImgLoading(true);
-                    adjustSliceBBox(card.cardId, 'top', 0.03);
-                  }}
+                  onClick={() => void handleAdjustCrop('top', 0.03)}
                   title="向下收紧切片上边界"
                 >
                   ▼ 收紧
@@ -262,20 +458,14 @@ export const ContextCard: React.FC<ContextCardProps> = ({
                 <span className="crop-hint">下界:</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setImgLoading(true);
-                    adjustSliceBBox(card.cardId, 'bottom', 0.05);
-                  }}
-                  title="向下扩展切片下边界（查看完整多行公式或证明）"
+                  onClick={() => void handleAdjustCrop('bottom', 0.05)}
+                  title="向下扩展切片下边界"
                 >
                   ▼ 扩展
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setImgLoading(true);
-                    adjustSliceBBox(card.cardId, 'bottom', -0.035);
-                  }}
+                  onClick={() => void handleAdjustCrop('bottom', -0.035)}
                   title="向上收紧切片下边界"
                 >
                   ▲ 收紧
@@ -294,20 +484,33 @@ export const ContextCard: React.FC<ContextCardProps> = ({
             </div>
           </div>
 
+          {/* 2. 前置依赖关系区 */}
+          <DependencyBar
+            card={card}
+            onEnsureCardPromoted={ensureCardPromoted}
+          />
+
+          {/* 3. 个人思源双向笔记区 (Markdown + KaTeX) */}
+          <NoteQuickEdit card={card} onSaveNote={handleSaveNote} />
+
           <div className="wb-card-footer-meta">
-            {card.sourcePage ? (
-              <span>触发自第 {card.sourcePage} 页</span>
-            ) : (
-              <span>来自索引面板</span>
-            )}
+            <span>
+              {card.sourcePage
+                ? `触发自第 ${card.sourcePage} 页`
+                : '来自结构索引'}
+            </span>
             {nestedHotspots.length > 0 && (
               <span className="nested-badge">
-                含 {nestedHotspots.length} 个可点击前置引用
+                切片含 {nestedHotspots.length} 个可点击引用
               </span>
             )}
-            <span className="phase2-slot-tag" title="Phase 2 接入思源转正块与 KaTeX 双向快记">
-              思源笔记槽位 (Phase 2 启用)
-            </span>
+            {card.blockId ? (
+              <span className="promoted-id-tag" title={`思源块 ID: ${card.blockId}`}>
+                思源块 {card.blockId.slice(-7)}
+              </span>
+            ) : (
+              <span>未转正（仅本地缓存）</span>
+            )}
           </div>
         </div>
       )}

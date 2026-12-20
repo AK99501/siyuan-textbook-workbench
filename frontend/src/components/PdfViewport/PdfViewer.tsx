@@ -5,9 +5,14 @@ import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { getPdfRawUrl } from '../../api/client';
 import { useReaderStore } from '../../store/useReaderStore';
 import { useCardsStore } from '../../store/useCardsStore';
+import { useObjectsStore } from '../../store/useObjectsStore';
 import { useStackStore } from '../../store/useStackStore';
 import { HotspotLayer } from './HotspotLayer';
-import type { InternalLinkItem, PageSizeItem } from '../../types/workbench';
+import type {
+  InternalLinkItem,
+  PageSizeItem,
+  PromotedObjectItem,
+} from '../../types/workbench';
 
 // 使用本地打包的 PDF.js Worker，零外部 CDN 依赖
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -21,9 +26,11 @@ interface SinglePageCanvasProps {
   zoom: number;
   isRendered: boolean;
   links: InternalLinkItem[];
+  promotedObjects: PromotedObjectItem[];
   showHotspots: boolean;
   flashBBox: [number, number, number, number] | null;
   onActivateLink: (link: InternalLinkItem) => void;
+  onActivatePromoted: (obj: PromotedObjectItem) => void;
 }
 
 const SinglePageSlot: React.FC<SinglePageCanvasProps> = React.memo(
@@ -34,9 +41,11 @@ const SinglePageSlot: React.FC<SinglePageCanvasProps> = React.memo(
     zoom,
     isRendered,
     links,
+    promotedObjects,
     showHotspots,
     flashBBox,
     onActivateLink,
+    onActivatePromoted,
   }) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const renderTaskRef = useRef<RenderTask | null>(null);
@@ -116,9 +125,11 @@ const SinglePageSlot: React.FC<SinglePageCanvasProps> = React.memo(
             )}
             <HotspotLayer
               links={links}
+              promotedObjects={promotedObjects}
               showHotspots={showHotspots}
               flashBBox={flashBBox}
               onActivateLink={onActivateLink}
+              onActivatePromoted={onActivatePromoted}
             />
           </>
         ) : (
@@ -146,8 +157,18 @@ export const PdfViewer: React.FC = () => {
     setCurrentViewportPos,
   } = useReaderStore();
 
-  const { openOrFocusCard } = useCardsStore();
+  const { openOrFocusCard, openPromotedObjectCard } = useCardsStore();
+  const { objects } = useObjectsStore();
   const { pushJump } = useStackStore();
+
+  const promotedByPage = useMemo(() => {
+    const grouped: Record<number, PromotedObjectItem[]> = {};
+    for (const obj of objects) {
+      if (!grouped[obj.page]) grouped[obj.page] = [];
+      grouped[obj.page].push(obj);
+    }
+    return grouped;
+  }, [objects]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
@@ -314,6 +335,16 @@ export const PdfViewer: React.FC = () => {
     [currentPdf, rightPanelOpen, toggleRightPanel, openOrFocusCard, pushJump]
   );
 
+  const handleActivatePromoted = useCallback(
+    (obj: PromotedObjectItem) => {
+      if (!rightPanelOpen) {
+        toggleRightPanel();
+      }
+      openPromotedObjectCard(obj);
+    },
+    [rightPanelOpen, toggleRightPanel, openPromotedObjectCard]
+  );
+
   if (loading && !meta) {
     return (
       <main className="pdf-main-viewport center-state">
@@ -350,6 +381,7 @@ export const PdfViewer: React.FC = () => {
           const isRendered =
             m.page >= visibleRange[0] && m.page <= visibleRange[1];
           const pageLinks = linksByPage[m.page] || [];
+          const pagePromoted = promotedByPage[m.page] || [];
           const flashBBox =
             activeFlash && activeFlash.page === m.page
               ? activeFlash.bbox
@@ -364,9 +396,11 @@ export const PdfViewer: React.FC = () => {
               zoom={zoom}
               isRendered={isRendered}
               links={pageLinks}
+              promotedObjects={pagePromoted}
               showHotspots={showHotspots}
               flashBBox={flashBBox}
               onActivateLink={handleActivateLink}
+              onActivatePromoted={handleActivatePromoted}
             />
           );
         })}

@@ -986,3 +986,559 @@ select {
   max-width: 100%;
   height: auto;
 }
+
+/* ==================== Phase 2: SiYuan Persistence, Dependencies & KaTeX ==================== */
+.siyuan-status-strip {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.sy-status-left,
+.sy-status-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sy-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sy-dot.ok {
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.18);
+}
+
+.sy-dot.off {
+  background: #ef4444;
+}
+
+.sy-status-text {
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sy-nb-select {
+  max-width: 98px;
+  height: 22px;
+  font-size: 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: #ffffff;
+  color: var(--text-primary);
+}
+
+.sy-refresh-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sy-refresh-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.index-doc-banner {
+  margin: 4px 10px 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.index-doc-banner span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.index-doc-banner a {
+  flex-shrink: 0;
+  color: #059669;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.type-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 10px 6px;
+}
+
+.type-pill {
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.type-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.ref-index-item.promoted-item {
+  border-left: 3px solid #10b981;
+}
+
+/* PDF Page Promoted Margin Badge */
+.promoted-page-badge {
+  position: absolute;
+  left: 4px;
+  transform: translateY(-50%);
+  pointer-events: auto;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid #059669;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  z-index: 6;
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.promoted-page-badge:hover {
+  background: #ecfdf5;
+  transform: translateY(-50%) scale(1.03);
+}
+
+/* ContextCard Phase 2 Controls */
+.wb-card.promoted {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.card-type-select {
+  height: 21px;
+  padding: 0 3px;
+  border-radius: 4px;
+  border: 1px solid var(--accent);
+  background: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.card-rename-input {
+  width: 120px;
+  height: 22px;
+  padding: 0 5px;
+  font-size: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+}
+
+.card-icon-btn.tiny {
+  width: 20px;
+  height: 20px;
+}
+
+.promote-siyuan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.promote-siyuan-btn:hover:not(:disabled) {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.open-siyuan-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid #6ee7b7;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.open-siyuan-link-btn:hover {
+  background: #d1fae5;
+}
+
+.promoted-id-tag {
+  color: #047857;
+  background: #ecfdf5;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: Consolas, monospace;
+}
+
+/* DependencyBar */
+.dep-bar-section {
+  margin-top: 8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e6ecf4;
+}
+
+.dep-bar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dep-bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.dep-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.dep-add-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.dep-chips-wrap {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.dep-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.dep-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: none;
+  background: transparent;
+  font-size: 11.5px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.dep-chip-main:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dep-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.dep-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 21px;
+  border: none;
+  border-left: 1px solid #e2e8f0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.dep-chip-remove:hover {
+  background: #fee2e2;
+  color: var(--danger);
+}
+
+.dep-picker-dropdown {
+  margin-top: 6px;
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.dep-picker-empty {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding: 4px;
+}
+
+.dep-picker-group + .dep-picker-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.dep-group-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.dep-picker-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 11.5px;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.dep-picker-option:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dep-opt-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+/* NoteQuickEdit & KaTeX */
+.note-quick-section {
+  margin-top: 8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  border: 1px solid #e6ecf4;
+  background: #fcfdff;
+}
+
+.note-bar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.note-bar-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.note-syntax-hint {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.note-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.note-saved-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10.5px;
+  color: #059669;
+  font-weight: 600;
+}
+
+.note-mode-btn,
+.note-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.note-mode-btn {
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  color: var(--text-secondary);
+}
+
+.note-save-btn {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.note-save-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.note-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 60px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  font-family: 'Cascadia Code', Consolas, 'PingFang SC', monospace;
+}
+
+.note-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.note-katex-preview {
+  margin-top: 6px;
+  padding: 7px 9px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1px solid #edf1f7;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  overflow-x: auto;
+}
+
+.note-katex-preview .md-para {
+  margin: 0 0 6px;
+}
+
+.note-katex-preview .md-para:last-child {
+  margin-bottom: 0;
+}
+
+.note-katex-preview .md-heading {
+  margin: 4px 0 6px;
+  font-size: 13px;
+}
+
+.note-katex-preview .md-list {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+}
+
+.note-katex-preview .md-quote {
+  margin: 4px 0;
+  padding-left: 8px;
+  border-left: 3px solid #cbd5e1;
+  color: var(--text-secondary);
+}
+
+.note-katex-preview .md-math-display {
+  margin: 6px 0;
+  overflow-x: auto;
+}
+
+.note-katex-preview .md-inline-code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--bg-subtle);
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+}
+
+.note-katex-preview .md-code-block {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 11.5px;
+  overflow-x: auto;
+}
+
+.note-katex-preview .md-siyuan-ref {
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 1px 5px;
+  border-radius: 4px;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.note-katex-preview .md-siyuan-tag {
+  color: #047857;
+  background: #ecfdf5;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+}

@@ -1,18 +1,27 @@
 import React from 'react';
-import type { InternalLinkItem, NormalizedBBox } from '../../types/workbench';
+import {
+  TB_OBJECT_TYPE_META,
+  type InternalLinkItem,
+  type NormalizedBBox,
+  type PromotedObjectItem,
+} from '../../types/workbench';
 
 interface HotspotLayerProps {
   links: InternalLinkItem[];
+  promotedObjects: PromotedObjectItem[];
   showHotspots: boolean;
   flashBBox: NormalizedBBox | null;
   onActivateLink: (link: InternalLinkItem) => void;
+  onActivatePromoted: (obj: PromotedObjectItem) => void;
 }
 
 export const HotspotLayer: React.FC<HotspotLayerProps> = ({
   links,
+  promotedObjects,
   showHotspots,
   flashBBox,
   onActivateLink,
+  onActivatePromoted,
 }) => {
   return (
     <div className="hotspot-overlay-layer">
@@ -33,7 +42,6 @@ export const HotspotLayer: React.FC<HotspotLayerProps> = ({
               height: `${heightPct}%`,
             }}
             onClick={(e) => {
-              // 核心拦截：严禁触发默认 PDF 页内跳转，主阅读视图保持原地不动
               e.preventDefault();
               e.stopPropagation();
               onActivateLink(link);
@@ -42,6 +50,33 @@ export const HotspotLayer: React.FC<HotspotLayerProps> = ({
               link.target_preview ? `预览: ${link.target_preview}\n` : ''
             }（点击在右侧工作台弹出高清切片，主视图保持不动）`}
           />
+        );
+      })}
+
+      {/* Phase 2: 本页已转正思源对象的页边锚点徽标 */}
+      {promotedObjects.map((obj) => {
+        const tMeta = TB_OBJECT_TYPE_META[obj.type];
+        return (
+          <button
+            key={obj.block_id}
+            type="button"
+            className="promoted-page-badge"
+            style={{
+              top: `${Math.min(95, Math.max(1, obj.bbox[1] * 100))}%`,
+              borderColor: tMeta.color,
+              color: tMeta.color,
+            }}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onActivatePromoted(obj);
+            }}
+            title={`已转正思源对象: [${tMeta.label}] ${obj.label}\n${
+              obj.note_md ? `笔记: ${obj.note_md.slice(0, 80)}\n` : ''
+            }（点击在右侧工作台呼出切片与思源笔记）`}
+          >
+            <span>📌 {obj.label}</span>
+          </button>
         );
       })}
 

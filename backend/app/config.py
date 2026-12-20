@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     siyuan_data_dir: Path = Path(r"C:\Users\99501\SiYuan\data")
     siyuan_api_url: str = "http://127.0.0.1:6806"
     siyuan_api_token: str = ""
+    siyuan_index_notebook_id: str = ""
+    siyuan_index_folder: str = "/教材工作台"
     backend_host: str = "127.0.0.1"
     backend_port: int = 8765
 

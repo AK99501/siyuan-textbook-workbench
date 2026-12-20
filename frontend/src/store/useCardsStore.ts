@@ -1,14 +1,25 @@
 import { create } from 'zustand';
-import type { ContextCardItem, NormalizedBBox } from '../types/workbench';
+import type {
+  ContextCardItem,
+  NormalizedBBox,
+  PromotedObjectItem,
+  TbObjectType,
+} from '../types/workbench';
+import {
+  inferClientObjectType,
+  useObjectsStore,
+} from './useObjectsStore';
 
 interface OpenCardInput {
   pdf: string;
   label: string;
   targetPage: number;
   bbox: NormalizedBBox;
+  objType?: TbObjectType;
   sourcePage?: number;
   sourceBBox?: NormalizedBBox;
   previewText?: string;
+  promoted?: PromotedObjectItem;
 }
 
 interface CardsState {
@@ -16,6 +27,9 @@ interface CardsState {
   activeCardId: string | null;
 
   openOrFocusCard: (input: OpenCardInput) => ContextCardItem;
+  openPromotedObjectCard: (obj: PromotedObjectItem) => ContextCardItem;
+  bindPromotedToCard: (cardId: string, obj: PromotedObjectItem) => void;
+  syncAllCardsWithObjects: (objects: PromotedObjectItem[]) => void;
   setActiveCard: (cardId: string | null) => void;
   togglePin: (cardId: string) => void;
   toggleCollapse: (cardId: string) => void;
@@ -26,8 +40,11 @@ interface CardsState {
     cardId: string,
     edge: 'top' | 'bottom',
     delta: number
+  ) => NormalizedBBox | null;
+  updateCardMetaLocal: (
+    cardId: string,
+    patch: Partial<Pick<ContextCardItem, 'label' | 'objType' | 'noteMd' | 'deps'>>
   ) => void;
-  renameCard: (cardId: string, label: string) => void;
   resetForBook: () => void;
 }
 
@@ -40,35 +57,66 @@ export const useCardsStore = create<CardsState>((set, get) => ({
   activeCardId: null,
 
   openOrFocusCard: (input) => {
+    const matchedPromoted =
+      input.promoted ||
+      useObjectsStore
+        .getState()
+        .findMatchingPromoted(input.pdf, input.targetPage, input.bbox);
+
     const existing = get().cards.find(
       (c) =>
-        c.pdf === input.pdf &&
-        c.targetPage === input.targetPage &&
-        Math.abs(c.bbox[1] - input.bbox[1]) < 0.025 &&
-        Math.abs(c.bbox[3] - input.bbox[3]) < 0.04
+        (matchedPromoted && c.blockId === matchedPromoted.block_id) ||
+        (c.pdf === input.pdf &&
+          c.targetPage === input.targetPage &&
+          Math.abs(c.bbox[1] - input.bbox[1]) < 0.025 &&
+          Math.abs(c.bbox[3] - input.bbox[3]) < 0.04)
     );
 
     if (existing) {
       set((s) => ({
         activeCardId: existing.cardId,
         cards: s.cards.map((c) =>
-          c.cardId === existing.cardId ? { ...c, collapsed: false } : c
+          c.cardId === existing.cardId
+            ? {
+                ...c,
+                collapsed: false,
+                ...(matchedPromoted
+                  ? {
+                      blockId: matchedPromoted.block_id,
+                      siyuanUri: matchedPromoted.siyuan_uri,
+                      objType: matchedPromoted.type,
+                      label: matchedPromoted.label,
+                      bbox: matchedPromoted.bbox,
+                      deps: matchedPromoted.deps,
+                      noteMd: matchedPromoted.note_md,
+                    }
+                  : {}),
+              }
+            : c
         ),
       }));
-      return existing;
+      return get().cards.find((c) => c.cardId === existing.cardId) || existing;
     }
 
     const newCard: ContextCardItem = {
       cardId: `card-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       pdf: input.pdf,
-      label: input.label,
-      targetPage: input.targetPage,
-      bbox: input.bbox,
+      objType:
+        matchedPromoted?.type ||
+        input.objType ||
+        inferClientObjectType(input.label),
+      label: matchedPromoted?.label || input.label,
+      targetPage: matchedPromoted?.page || input.targetPage,
+      bbox: matchedPromoted?.bbox || input.bbox,
       sourcePage: input.sourcePage,
       sourceBBox: input.sourceBBox,
       previewText: input.previewText || '',
-      pinned: false,
+      pinned: Boolean(matchedPromoted),
       collapsed: false,
+      blockId: matchedPromoted?.block_id,
+      siyuanUri: matchedPromoted?.siyuan_uri,
+      deps: matchedPromoted?.deps || [],
+      noteMd: matchedPromoted?.note_md || '',
       createdAt: Date.now(),
     };
 
@@ -78,6 +126,61 @@ export const useCardsStore = create<CardsState>((set, get) => ({
     }));
     return newCard;
   },
+
+  openPromotedObjectCard: (obj) => {
+    return get().openOrFocusCard({
+      pdf: obj.pdf,
+      label: obj.label,
+      targetPage: obj.page,
+      bbox: obj.bbox,
+      objType: obj.type,
+      promoted: obj,
+    });
+  },
+
+  bindPromotedToCard: (cardId, obj) =>
+    set((s) => ({
+      cards: s.cards.map((c) =>
+        c.cardId === cardId
+          ? {
+              ...c,
+              blockId: obj.block_id,
+              siyuanUri: obj.siyuan_uri,
+              objType: obj.type,
+              label: obj.label,
+              targetPage: obj.page,
+              bbox: obj.bbox,
+              deps: obj.deps,
+              noteMd: obj.note_md,
+              pinned: true,
+            }
+          : c
+      ),
+    })),
+
+  syncAllCardsWithObjects: (objects) =>
+    set((s) => ({
+      cards: s.cards.map((c) => {
+        const matched = objects.find(
+          (o) =>
+            (c.blockId && o.block_id === c.blockId) ||
+            (o.pdf === c.pdf &&
+              o.page === c.targetPage &&
+              Math.abs(o.bbox[1] - c.bbox[1]) < 0.025)
+        );
+        if (!matched) return c;
+        return {
+          ...c,
+          blockId: matched.block_id,
+          siyuanUri: matched.siyuan_uri,
+          objType: matched.type,
+          label: matched.label,
+          bbox: matched.bbox,
+          deps: matched.deps,
+          noteMd: matched.note_md,
+        };
+      }),
+    })),
 
   setActiveCard: (cardId) => set({ activeCardId: cardId }),
 
@@ -118,23 +221,28 @@ export const useCardsStore = create<CardsState>((set, get) => ({
       return { cards: copy };
     }),
 
-  adjustSliceBBox: (cardId, edge, delta) =>
+  adjustSliceBBox: (cardId, edge, delta) => {
+    let updatedBBox: NormalizedBBox | null = null;
     set((s) => ({
       cards: s.cards.map((c) => {
         if (c.cardId !== cardId) return c;
         const [x0, y0, x1, y1] = c.bbox;
         if (edge === 'top') {
           const nextY0 = clamp01(Math.min(y1 - 0.05, y0 + delta));
-          return { ...c, bbox: [x0, nextY0, x1, y1] };
+          updatedBBox = [x0, nextY0, x1, y1];
+          return { ...c, bbox: updatedBBox };
         }
         const nextY1 = clamp01(Math.max(y0 + 0.05, y1 + delta));
-        return { ...c, bbox: [x0, y0, x1, nextY1] };
+        updatedBBox = [x0, y0, x1, nextY1];
+        return { ...c, bbox: updatedBBox };
       }),
-    })),
+    }));
+    return updatedBBox;
+  },
 
-  renameCard: (cardId, label) =>
+  updateCardMetaLocal: (cardId, patch) =>
     set((s) => ({
-      cards: s.cards.map((c) => (c.cardId === cardId ? { ...c, label } : c)),
+      cards: s.cards.map((c) => (c.cardId === cardId ? { ...c, ...patch } : c)),
     })),
 
   resetForBook: () => set({ cards: [], activeCardId: null }),
