@@ -26,6 +26,10 @@ import {
 } from '../../types/workbench';
 import { DependencyBar } from './DependencyBar';
 import { NoteQuickEdit } from './NoteQuickEdit';
+import {
+  isEmbeddedInSiyuan,
+  navigateToSiyuanBlock,
+} from '../../utils/hostBridge';
 
 interface ContextCardProps {
   card: ContextCardItem;
@@ -323,8 +327,14 @@ export const ContextCard: React.FC<ContextCardProps> = ({
             <a
               className="open-siyuan-link-btn"
               href={card.siyuanUri || `siyuan://blocks/${card.blockId}`}
-              onClick={(e) => e.stopPropagation()}
-              title={`已在思源转正 (${card.blockId})\n点击通过 siyuan:// 协议在思源本体中打开排版`}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isEmbeddedInSiyuan() && card.blockId) {
+                  e.preventDefault();
+                  navigateToSiyuanBlock(card.blockId);
+                }
+              }}
+              title={`已在思源转正 (${card.blockId})\n点击在思源本体中直接定位打开该块`}
             >
               <BookmarkCheck size={12} />
               <span>在思源打开</span>

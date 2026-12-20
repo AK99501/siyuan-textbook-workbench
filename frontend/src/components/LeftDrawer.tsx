@@ -20,6 +20,10 @@ import {
   type TbObjectType,
   type TocNode,
 } from '../types/workbench';
+import {
+  isEmbeddedInSiyuan,
+  navigateToSiyuanBlock,
+} from '../utils/hostBridge';
 
 const TocTreeItem: React.FC<{
   node: TocNode;
@@ -331,6 +335,12 @@ export const LeftDrawer: React.FC = () => {
                 </span>
                 <a
                   href={`siyuan://blocks/${indexDocId}`}
+                  onClick={(e) => {
+                    if (isEmbeddedInSiyuan()) {
+                      e.preventDefault();
+                      navigateToSiyuanBlock(indexDocId);
+                    }
+                  }}
                   title="在思源中打开本书的结构索引总文档"
                 >
                   打开 <ExternalLink size={11} />

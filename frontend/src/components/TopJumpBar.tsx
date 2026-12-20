@@ -14,6 +14,12 @@ import {
 import { useReaderStore } from '../store/useReaderStore';
 import { useStackStore } from '../store/useStackStore';
 import { useCardsStore } from '../store/useCardsStore';
+import {
+  getAssociatedDocId,
+  isEmbeddedInSiyuan,
+  navigateToSiyuanBlock,
+  openExternalFullscreenUrl,
+} from '../utils/hostBridge';
 import type { JumpStackNode } from '../types/workbench';
 
 export const TopJumpBar: React.FC = () => {
@@ -37,8 +43,8 @@ export const TopJumpBar: React.FC = () => {
     useStackStore();
   const { cards, setActiveCard } = useCardsStore();
 
-  const isEmbedded =
-    new URLSearchParams(window.location.search).get('mode') === 'embedded';
+  const isEmbedded = isEmbeddedInSiyuan();
+  const assocDocId = getAssociatedDocId();
 
   const applyJumpBack = (node: JumpStackNode, forceMainScroll = false) => {
     // 若点击的是无卡片的“主视图锚点”或强制回跳原处，则主视图精确滚回原坐标并高亮引用热区
@@ -83,7 +89,7 @@ export const TopJumpBar: React.FC = () => {
       url.searchParams.set('pdf', currentPdf);
     }
     url.searchParams.set('page', String(currentPage));
-    window.open(url.toString(), '_blank', 'noopener,noreferrer');
+    openExternalFullscreenUrl(url.toString());
   };
 
   return (
@@ -190,15 +196,24 @@ export const TopJumpBar: React.FC = () => {
           </button>
         </div>
 
-        {(isEmbedded || true) && (
+        {assocDocId && (
           <button
-            className="icon-btn"
-            onClick={handleOpenExternal}
-            title="在新浏览器窗口全屏打开当前阅读页"
+            className="back-origin-btn"
+            onClick={() => navigateToSiyuanBlock(assocDocId)}
+            title={`跳转回打开本教材的关联思源文档 (${assocDocId})`}
           >
-            <ExternalLink size={15} />
+            <span>关联文档</span>
           </button>
         )}
+
+        <button
+          className={isEmbedded ? 'back-origin-btn' : 'icon-btn'}
+          onClick={handleOpenExternal}
+          title="在外部系统浏览器全屏打开当前阅读页（方便多栏宽屏阅读）"
+        >
+          <ExternalLink size={14} />
+          {isEmbedded && <span>外部浏览器全屏</span>}
+        </button>
 
         <button
           className={`icon-btn ${rightPanelOpen ? 'active' : ''}`}

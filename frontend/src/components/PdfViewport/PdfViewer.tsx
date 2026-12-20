@@ -14,8 +14,10 @@ import type {
   PromotedObjectItem,
 } from '../../types/workbench';
 
-// 使用本地打包的 PDF.js Worker，零外部 CDN 依赖
+// 使用本地打包的 PDF.js Worker、CMap 与标准字体库，零外部 CDN 依赖，完整支持 XeLaTeX/xdvipdfmx CIDFont (Adobe-GB1)
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+const PDFJS_CMAP_URL = `${window.location.origin}/pdfjs/cmaps/`;
+const PDFJS_STANDARD_FONT_URL = `${window.location.origin}/pdfjs/standard_fonts/`;
 
 const PAGE_GAP_PX = 18;
 
@@ -209,6 +211,9 @@ export const PdfViewer: React.FC = () => {
 
     const loadingTask = pdfjsLib.getDocument({
       url: getPdfRawUrl(currentPdf),
+      cMapUrl: PDFJS_CMAP_URL,
+      cMapPacked: true,
+      standardFontDataUrl: PDFJS_STANDARD_FONT_URL,
       rangeChunkSize: 65536 * 4,
       isEvalSupported: false,
     });

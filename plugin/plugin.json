@@ -1,0 +1,22 @@
+{
+  "name": "siyuan-textbook-workbench",
+  "author": "TextbookWorkbench",
+  "url": "https://github.com/local/siyuan-textbook-workbench",
+  "version": "0.3.0",
+  "minAppVersion": "3.1.0",
+  "backends": ["windows", "linux", "darwin"],
+  "frontends": ["desktop", "desktop-window", "browser-desktop"],
+  "displayName": {
+    "default": "Nonlinear Math Textbook Workbench",
+    "zh_CN": "非线性数学教材阅读工作台"
+  },
+  "description": {
+    "default": "Non-intrusive launcher & custom tab container for nonlinear math PDF reading with optical slices, jump stack, and SiYuan bidirectional notes.",
+    "zh_CN": "零 DOM 侵入的极薄启动器与内嵌标签页容器：实现数理教材 PDF 原貌阅读、hyperref 拦截、300DPI 光学切片、回跳栈与思源双向公式笔记。"
+  },
+  "readme": {
+    "default": "README.md",
+    "zh_CN": "README.md"
+  },
+  "keywords": ["PDF", "数学", "教材", "LaTeX", "KaTeX", "工作台"]
+}

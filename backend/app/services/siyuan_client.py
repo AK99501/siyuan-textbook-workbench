@@ -366,7 +366,7 @@ class SiyuanClientService:
 
         intro_md = (
             f"> 本页由 **非线性数学教材阅读工作台** 按需自动维护（遵循「机器铺底，人类转正」原则，仅收录你主动转正或记笔记的对象块）。\n"
-            f"> 关联教材：`{pdf}` (`{book_name}`) #教材工作台#"
+            f"> 关联教材：[{book_name}]({pdf}) (`{pdf}`) #教材工作台#"
         )
         new_doc_id = self._post(
             "/api/filetree/createDocWithMd",

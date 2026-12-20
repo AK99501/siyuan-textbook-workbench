@@ -1,0 +1,8 @@
+{
+  "pluginTitle": "非线性数学教材阅读工作台",
+  "openInWorkbench": "在教材工作台打开",
+  "topBarTooltip": "非线性数学教材阅读工作台",
+  "openEmptyWorkbench": "打开教材阅读工作台页签",
+  "pickPdfAsset": "从思源资源库选择 PDF 打开...",
+  "openPluginSettings": "工作台插件设置"
+}
