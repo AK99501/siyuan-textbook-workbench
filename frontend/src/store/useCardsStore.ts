@@ -1,0 +1,141 @@
+import { create } from 'zustand';
+import type { ContextCardItem, NormalizedBBox } from '../types/workbench';
+
+interface OpenCardInput {
+  pdf: string;
+  label: string;
+  targetPage: number;
+  bbox: NormalizedBBox;
+  sourcePage?: number;
+  sourceBBox?: NormalizedBBox;
+  previewText?: string;
+}
+
+interface CardsState {
+  cards: ContextCardItem[];
+  activeCardId: string | null;
+
+  openOrFocusCard: (input: OpenCardInput) => ContextCardItem;
+  setActiveCard: (cardId: string | null) => void;
+  togglePin: (cardId: string) => void;
+  toggleCollapse: (cardId: string) => void;
+  removeCard: (cardId: string) => void;
+  clearUnpinned: () => void;
+  moveCard: (cardId: string, direction: 'up' | 'down') => void;
+  adjustSliceBBox: (
+    cardId: string,
+    edge: 'top' | 'bottom',
+    delta: number
+  ) => void;
+  renameCard: (cardId: string, label: string) => void;
+  resetForBook: () => void;
+}
+
+function clamp01(val: number): number {
+  return Math.min(1, Math.max(0, Number(val.toFixed(4))));
+}
+
+export const useCardsStore = create<CardsState>((set, get) => ({
+  cards: [],
+  activeCardId: null,
+
+  openOrFocusCard: (input) => {
+    const existing = get().cards.find(
+      (c) =>
+        c.pdf === input.pdf &&
+        c.targetPage === input.targetPage &&
+        Math.abs(c.bbox[1] - input.bbox[1]) < 0.025 &&
+        Math.abs(c.bbox[3] - input.bbox[3]) < 0.04
+    );
+
+    if (existing) {
+      set((s) => ({
+        activeCardId: existing.cardId,
+        cards: s.cards.map((c) =>
+          c.cardId === existing.cardId ? { ...c, collapsed: false } : c
+        ),
+      }));
+      return existing;
+    }
+
+    const newCard: ContextCardItem = {
+      cardId: `card-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      pdf: input.pdf,
+      label: input.label,
+      targetPage: input.targetPage,
+      bbox: input.bbox,
+      sourcePage: input.sourcePage,
+      sourceBBox: input.sourceBBox,
+      previewText: input.previewText || '',
+      pinned: false,
+      collapsed: false,
+      createdAt: Date.now(),
+    };
+
+    set((s) => ({
+      cards: [newCard, ...s.cards],
+      activeCardId: newCard.cardId,
+    }));
+    return newCard;
+  },
+
+  setActiveCard: (cardId) => set({ activeCardId: cardId }),
+
+  togglePin: (cardId) =>
+    set((s) => ({
+      cards: s.cards.map((c) =>
+        c.cardId === cardId ? { ...c, pinned: !c.pinned } : c
+      ),
+    })),
+
+  toggleCollapse: (cardId) =>
+    set((s) => ({
+      cards: s.cards.map((c) =>
+        c.cardId === cardId ? { ...c, collapsed: !c.collapsed } : c
+      ),
+    })),
+
+  removeCard: (cardId) =>
+    set((s) => ({
+      cards: s.cards.filter((c) => c.cardId !== cardId),
+      activeCardId: s.activeCardId === cardId ? null : s.activeCardId,
+    })),
+
+  clearUnpinned: () =>
+    set((s) => ({
+      cards: s.cards.filter((c) => c.pinned),
+    })),
+
+  moveCard: (cardId, direction) =>
+    set((s) => {
+      const idx = s.cards.findIndex((c) => c.cardId === cardId);
+      if (idx === -1) return s;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= s.cards.length) return s;
+      const copy = [...s.cards];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(targetIdx, 0, item);
+      return { cards: copy };
+    }),
+
+  adjustSliceBBox: (cardId, edge, delta) =>
+    set((s) => ({
+      cards: s.cards.map((c) => {
+        if (c.cardId !== cardId) return c;
+        const [x0, y0, x1, y1] = c.bbox;
+        if (edge === 'top') {
+          const nextY0 = clamp01(Math.min(y1 - 0.05, y0 + delta));
+          return { ...c, bbox: [x0, nextY0, x1, y1] };
+        }
+        const nextY1 = clamp01(Math.max(y0 + 0.05, y1 + delta));
+        return { ...c, bbox: [x0, y0, x1, nextY1] };
+      }),
+    })),
+
+  renameCard: (cardId, label) =>
+    set((s) => ({
+      cards: s.cards.map((c) => (c.cardId === cardId ? { ...c, label } : c)),
+    })),
+
+  resetForBook: () => set({ cards: [], activeCardId: null }),
+}));
