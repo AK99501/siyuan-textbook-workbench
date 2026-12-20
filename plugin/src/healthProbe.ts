@@ -80,6 +80,12 @@ export function silentStartBackendProcess(scriptPath: string): {
       error: '当前运行在纯浏览器环境，无法直接拉起本地进程，请手动执行启动命令',
     };
   }
+  if (!scriptPath.trim()) {
+    return {
+      started: false,
+      error: '尚未配置后台启动脚本路径，请在插件设置中填写 scripts\\start-backend.cmd 的完整路径',
+    };
+  }
 
   try {
     const fs = req('fs');
@@ -136,7 +142,7 @@ export async function ensureBackendReady(
 
   return {
     ok: false,
-    error: '后台启动超时（12s），请检查 D:\\Projects\\siyuan-textbook-workbench\\.cache\\backend.log',
+    error: '后台启动超时（12s），请检查项目目录下 .cache\\backend.log',
   };
 }
 

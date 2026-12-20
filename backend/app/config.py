@@ -11,7 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
-    siyuan_data_dir: Path = Path(r"C:\Users\99501\SiYuan\data")
+    siyuan_data_dir: Path = Path.home() / "SiYuan" / "data"
     siyuan_api_url: str = "http://127.0.0.1:6806"
     siyuan_api_token: str = ""
     siyuan_index_notebook_id: str = ""

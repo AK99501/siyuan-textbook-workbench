@@ -111,7 +111,7 @@ export function mountWorkbenchTab(
     const settings = deps.getSettings();
     const canSpawn = canAutoLaunchLocalProcess();
     const manualCmd =
-      'powershell -ExecutionPolicy Bypass -File "D:\\Projects\\siyuan-textbook-workbench\\scripts\\start-prod.ps1"';
+      'powershell -ExecutionPolicy Bypass -File "<项目目录>\\scripts\\start-prod.ps1"';
 
     stageEl.innerHTML = `
       <div class="tb-status-card-wrap">

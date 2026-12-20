@@ -15,10 +15,7 @@ foreach ($dir in @($env:PIP_CACHE_DIR, $env:npm_config_cache, $env:PYTHONPYCACHE
 Write-Host "[1/3] Checking Python virtual environment..." -ForegroundColor Cyan
 $VenvPy = Join-Path $ProjectRoot "backend\.venv\Scripts\python.exe"
 if (-not (Test-Path $VenvPy)) {
-    $Candidates = @(
-        "python",
-        "C:\Users\99501\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe"
-    )
+    $Candidates = @("python", "python3")
     $FoundPy = $null
     foreach ($c in $Candidates) {
         $cmd = Get-Command $c -ErrorAction SilentlyContinue

@@ -7,7 +7,7 @@ $env:TMP = Join-Path $ProjectRoot ".cache\tmp"
 
 # 从根目录 .env 读取 SIYUAN_DATA_DIR
 $EnvFile = Join-Path $ProjectRoot ".env"
-$SiyuanDataDir = "C:\Users\99501\SiYuan\data"
+$SiyuanDataDir = Join-Path $env:USERPROFILE "SiYuan\data"
 if (Test-Path $EnvFile) {
     foreach ($line in Get-Content $EnvFile) {
         if ($line -match "^\s*SIYUAN_DATA_DIR\s*=\s*(.+)$") {

@@ -2,6 +2,27 @@
 
 面向数理教材构建的 **「PDF 原貌 + 对象锚点 + 多上下文工作台 + 思源双向笔记 + 回跳栈」** 四层解耦非线性阅读系统（绝不侵入或魔改思源内置 PDF.js DOM）。
 
+> 为什么做这个项目、与思源 / MarginNote 等工具的差异、为什么选择“标签页内嵌独立 Web 工作台”的架构，详见 [docs/MOTIVATION.md](docs/MOTIVATION.md)。
+
+## 环境要求
+
+- Windows（启动脚本为 `.cmd` / PowerShell；后端本身为跨平台 Python）
+- Python 3.10+、Node.js 18+
+- 思源笔记桌面端（Phase 2 起需要）
+
+## 配置与安全
+
+1. 复制 `.env.example` 为 `.env`，填写 `SIYUAN_DATA_DIR`（思源工作空间 `data` 目录）。
+2. 如思源设置了鉴权，从 **思源 → 设置 → 关于 → API token** 复制 Token 填入 `.env` 的 `SIYUAN_API_TOKEN`。
+3. `.env` 已在 `.gitignore` 中，**不会被提交**；请勿将 Token、API Key 写入代码或 issue。
+4. 示例教材 PDF（`data/samples/`）和本地缓存、阅读会话（`data/cache`、`data/sessions`）均不入库。请自行放入有合法使用权的 PDF（或放入思源 `assets/`）。
+5. 思源插件的「后台静默启动脚本路径」默认为空，请在插件设置中填入本机 `scripts\start-backend.cmd` 的完整路径。
+
+## 许可证
+
+[MIT](LICENSE)
+
+
 ## 核心能力总览（Phase 1 ~ Phase 4 完整闭环）
 
 - **Phase 1 · MVP 非线性阅读与光学切片**：

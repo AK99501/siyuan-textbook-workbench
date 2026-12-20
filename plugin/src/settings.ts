@@ -13,8 +13,8 @@ export interface PluginSettings {
 
 export const DEFAULT_SETTINGS: PluginSettings = {
   backendUrl: 'http://127.0.0.1:8765',
-  launcherScriptPath:
-    'D:\\Projects\\siyuan-textbook-workbench\\scripts\\start-backend.cmd',
+  // 留空表示不自动拉起；请在插件设置中填入本机 scripts\start-backend.cmd 的完整路径
+  launcherScriptPath: '',
   autoStartBackend: true,
   autoRecognizeMode: 'prompt',
   minPagesThreshold: 50,

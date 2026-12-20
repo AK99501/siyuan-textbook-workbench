@@ -1,6 +1,6 @@
 @echo off
 setlocal
-set "PROJECT_ROOT=D:\Projects\siyuan-textbook-workbench"
+for %%I in ("%~dp0..") do set "PROJECT_ROOT=%%~fI"
 set "PIP_CACHE_DIR=%PROJECT_ROOT%\.cache\pip"
 set "PYTHONPYCACHEPREFIX=%PROJECT_ROOT%\.cache\pycache"
 set "TEMP=%PROJECT_ROOT%\.cache\tmp"
