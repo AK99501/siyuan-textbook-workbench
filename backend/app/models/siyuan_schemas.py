@@ -92,6 +92,36 @@ class ObjectListResponse(BaseModel):
     index_doc_hpath: str | None = None
     notebook_id: str | None = None
     objects: list[PromotedObjectItem] = Field(default_factory=list)
+    external_dep_objects: list[PromotedObjectItem] = Field(default_factory=list)
+
+
+class GlobalObjectSearchResponse(BaseModel):
+    total: int
+    objects: list[PromotedObjectItem] = Field(default_factory=list)
+
+
+class GraphNodeItem(BaseModel):
+    id: str
+    label: str
+    type: TbObjectType
+    pdf: str
+    book_name: str
+    page: int
+    bbox: NormalizedBBox
+    has_note: bool
+    is_external: bool = False
+    layer: int = 0
+
+
+class GraphEdgeItem(BaseModel):
+    source: str = Field(..., description="前置依赖对象 block_id")
+    target: str = Field(..., description="当前结论对象 block_id")
+
+
+class DependencyGraphResponse(BaseModel):
+    pdf: str
+    nodes: list[GraphNodeItem] = Field(default_factory=list)
+    edges: list[GraphEdgeItem] = Field(default_factory=list)
 
 
 class PromoteObjectRequest(BaseModel):

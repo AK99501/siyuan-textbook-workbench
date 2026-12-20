@@ -9,7 +9,7 @@ NormalizedPoint = tuple[float, float]
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "0.2.0-phase2"
+    version: str = "0.4.0-phase4"
     siyuan_data_dir: str
     assets_dir_exists: bool
     samples_dir_exists: bool
@@ -73,3 +73,13 @@ class PdfLinksResponse(BaseModel):
     page: int | None = None
     total_count: int
     links: list[InternalLinkItem]
+
+
+class PdfRegionInfoResponse(BaseModel):
+    pdf: str
+    page: int
+    bbox: NormalizedBBox
+    extracted_text: str
+    suggested_label: str
+    suggested_type: Literal["formula", "definition", "theorem", "figure", "excerpt"]
+    is_scanned_or_empty_text: bool

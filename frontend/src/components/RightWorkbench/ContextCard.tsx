@@ -11,9 +11,15 @@ import {
   Maximize2,
   Pencil,
   Pin,
+  ScanText,
+  Sparkles,
   X,
 } from 'lucide-react';
-import { getPdfSliceUrl } from '../../api/client';
+import {
+  apiAssistDerivation,
+  apiOcrSlice,
+  getPdfSliceUrl,
+} from '../../api/client';
 import { useCardsStore } from '../../store/useCardsStore';
 import { useObjectsStore } from '../../store/useObjectsStore';
 import { useReaderStore } from '../../store/useReaderStore';
@@ -55,14 +61,29 @@ export const ContextCard: React.FC<ContextCardProps> = ({
     bindPromotedToCard,
     updateCardMetaLocal,
   } = useCardsStore();
-  const { promoteOrSaveObject, patchPromotedObject } = useObjectsStore();
-  const { linksByPage, currentPage, currentScrollTop, requestScrollTo } =
-    useReaderStore();
+  const {
+    objectsById,
+    promoteOrSaveObject,
+    patchPromotedObject,
+  } = useObjectsStore();
+  const {
+    currentPdf,
+    linksByPage,
+    currentPage,
+    currentScrollTop,
+    loadBook,
+    requestScrollTo,
+  } = useReaderStore();
   const { pushJump } = useStackStore();
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [imgLoading, setImgLoading] = useState(true);
   const [promoting, setPromoting] = useState(false);
+  const [extBusy, setExtBusy] = useState(false);
+  const [injectedDraft, setInjectedDraft] = useState<{
+    text: string;
+    nonce: number;
+  } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [labelDraft, setLabelDraft] = useState(card.label);
 
@@ -223,7 +244,7 @@ export const ContextCard: React.FC<ContextCardProps> = ({
     });
   };
 
-  const handleLocateInMainView = () => {
+  const handleLocateInMainView = async () => {
     pushJump({
       originTitle: `阅读点 p.${currentPage}`,
       targetTitle: `主视图定位: ${card.label} (p.${card.targetPage})`,
@@ -233,11 +254,65 @@ export const ContextCard: React.FC<ContextCardProps> = ({
       targetPage: card.targetPage,
       chainedFromCard: false,
     });
+    if (currentPdf && card.pdf !== currentPdf) {
+      await loadBook(card.pdf);
+      window.setTimeout(() => {
+        requestScrollTo({ page: card.targetPage, destY: card.bbox[1] });
+      }, 180);
+      return;
+    }
     requestScrollTo({
       page: card.targetPage,
       destY: card.bbox[1],
     });
   };
+
+  // Phase 4 扩展点调用：OCR 切片提取 & 推导骨架生成（注入笔记草稿供审阅保存）
+  const handleRunOcrExtract = async () => {
+    if (extBusy) return;
+    setExtBusy(true);
+    try {
+      const res = await apiOcrSlice(card.pdf, card.targetPage, card.bbox);
+      setInjectedDraft({ text: res.latex_or_markdown, nonce: Date.now() });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'OCR 提取扩展调用失败');
+    } finally {
+      setExtBusy(false);
+    }
+  };
+
+  const handleRunAssistDerivation = async () => {
+    if (extBusy) return;
+    setExtBusy(true);
+    try {
+      const upstreamContext = card.deps
+        .map((id) => objectsById[id])
+        .filter(Boolean)
+        .map((o) => ({
+          label: o.label,
+          pdf: o.pdf,
+          note_md: o.note_md,
+        }));
+      const res = await apiAssistDerivation({
+        pdf: card.pdf,
+        page: card.targetPage,
+        bbox: card.bbox,
+        label: card.label,
+        note_md: card.noteMd,
+        upstream_context: upstreamContext,
+      });
+      setInjectedDraft({ text: res.markdown_suggestion, nonce: Date.now() });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '推导辅助扩展调用失败');
+    } finally {
+      setExtBusy(false);
+    }
+  };
+
+  const isCrossBookCard = Boolean(currentPdf && card.pdf !== currentPdf);
+  const crossBookTitle = isCrossBookCard
+    ? (card.pdf.split('/').pop() || card.pdf).replace(/\.pdf$/i, '').slice(0, 12)
+    : '';
 
   const typeColor = TB_OBJECT_TYPE_META[card.objType]?.color || '#2563eb';
 
@@ -319,7 +394,9 @@ export const ContextCard: React.FC<ContextCardProps> = ({
             <Pencil size={11} />
           </button>
 
-          <span className="wb-card-page-tag">p.{card.targetPage}</span>
+          <span className="wb-card-page-tag">
+            {isCrossBookCard ? `《${crossBookTitle}》p.${card.targetPage}` : `p.${card.targetPage}`}
+          </span>
         </div>
 
         <div className="wb-card-actions">
@@ -485,6 +562,28 @@ export const ContextCard: React.FC<ContextCardProps> = ({
               <button
                 type="button"
                 className="slice-zoom-btn"
+                disabled={extBusy}
+                onClick={() => void handleRunOcrExtract()}
+                title="调用本地 OCR/矢量文本提取扩展点，将切片文字/公式填入下方笔记草稿"
+              >
+                <ScanText size={12} />
+                <span>提取文本</span>
+              </button>
+
+              <button
+                type="button"
+                className="slice-zoom-btn"
+                disabled={extBusy}
+                onClick={() => void handleRunAssistDerivation()}
+                title="调用本地推导助教扩展点（结合前置依赖生成推导核验骨架）"
+              >
+                <Sparkles size={12} />
+                <span>推导辅助</span>
+              </button>
+
+              <button
+                type="button"
+                className="slice-zoom-btn"
                 onClick={() => setLightboxOpen(true)}
                 title="大图灯箱查看高清公式细节"
               >
@@ -501,7 +600,11 @@ export const ContextCard: React.FC<ContextCardProps> = ({
           />
 
           {/* 3. 个人思源双向笔记区 (Markdown + KaTeX) */}
-          <NoteQuickEdit card={card} onSaveNote={handleSaveNote} />
+          <NoteQuickEdit
+            card={card}
+            injectedDraft={injectedDraft}
+            onSaveNote={handleSaveNote}
+          />
 
           <div className="wb-card-footer-meta">
             <span>

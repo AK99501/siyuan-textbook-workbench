@@ -33,6 +33,7 @@ interface ReaderState {
   leftDrawerOpen: boolean;
   rightPanelOpen: boolean;
   showHotspots: boolean;
+  boxSelectMode: boolean;
   loading: boolean;
   error: string | null;
   scrollRequest: ScrollRequest | null;
@@ -45,6 +46,8 @@ interface ReaderState {
   toggleLeftDrawer: () => void;
   toggleRightPanel: () => void;
   toggleHotspots: () => void;
+  toggleBoxSelectMode: () => void;
+  setBoxSelectMode: (active: boolean) => void;
   requestScrollTo: (req: Omit<ScrollRequest, 'nonce'>) => void;
   triggerFlash: (page: number, bbox: NormalizedBBox) => void;
 }
@@ -60,6 +63,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   leftDrawerOpen: true,
   rightPanelOpen: true,
   showHotspots: true,
+  boxSelectMode: false,
   loading: false,
   error: null,
   scrollRequest: null,
@@ -143,6 +147,9 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   toggleLeftDrawer: () => set((s) => ({ leftDrawerOpen: !s.leftDrawerOpen })),
   toggleRightPanel: () => set((s) => ({ rightPanelOpen: !s.rightPanelOpen })),
   toggleHotspots: () => set((s) => ({ showHotspots: !s.showHotspots })),
+  toggleBoxSelectMode: () =>
+    set((s) => ({ boxSelectMode: !s.boxSelectMode })),
+  setBoxSelectMode: (active) => set({ boxSelectMode: active }),
 
   requestScrollTo: (req) =>
     set({

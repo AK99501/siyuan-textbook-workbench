@@ -111,6 +111,66 @@ export interface ObjectListResponse {
   index_doc_hpath: string | null;
   notebook_id: string | null;
   objects: PromotedObjectItem[];
+  external_dep_objects?: PromotedObjectItem[];
+}
+
+export interface PdfRegionInfoResponse {
+  pdf: string;
+  page: number;
+  bbox: NormalizedBBox;
+  extracted_text: string;
+  suggested_label: string;
+  suggested_type: TbObjectType;
+  is_scanned_or_empty_text: boolean;
+}
+
+export interface GraphNodeItem {
+  id: string;
+  label: string;
+  type: TbObjectType;
+  pdf: string;
+  book_name: string;
+  page: number;
+  bbox: NormalizedBBox;
+  has_note: boolean;
+  is_external: boolean;
+  layer: number;
+}
+
+export interface GraphEdgeItem {
+  source: string;
+  target: string;
+}
+
+export interface DependencyGraphResponse {
+  pdf: string;
+  nodes: GraphNodeItem[];
+  edges: GraphEdgeItem[];
+}
+
+export interface ReadingSessionItem {
+  session_id: string;
+  name: string;
+  pdf: string;
+  main_page: number;
+  scroll_top: number;
+  zoom: number;
+  jump_stack: JumpStackNode[];
+  cards: ContextCardItem[];
+  saved_at: number;
+}
+
+export interface OcrSliceResponse {
+  provider_used: string;
+  is_scanned_region: boolean;
+  raw_text: string;
+  latex_or_markdown: string;
+  hint: string;
+}
+
+export interface AssistDerivationResponse {
+  provider_used: string;
+  markdown_suggestion: string;
 }
 
 export interface BacklinkItem {

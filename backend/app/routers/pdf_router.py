@@ -9,6 +9,7 @@ from app.models.pdf_schemas import (
     PdfLinksResponse,
     PdfListResponse,
     PdfMetaResponse,
+    PdfRegionInfoResponse,
 )
 from app.services.cache_store import LocalCacheStore
 from app.services.pdf_engine import PdfEngineService
@@ -107,3 +108,24 @@ def get_optical_slice(
         media_type="image/png",
         headers={"Cache-Control": "public, max-age=86400"},
     )
+
+
+@router.get("/region-info", response_model=PdfRegionInfoResponse)
+def inspect_pdf_region(
+    pdf: str = Query(..., description="教材相对路径"),
+    page: int = Query(..., ge=1, description="1-based 页码"),
+    bbox: str = Query(..., description="归一化选区 x0,y0,x1,y1"),
+    settings: Settings = Depends(get_settings),
+    engine: PdfEngineService = Depends(get_pdf_engine),
+) -> PdfRegionInfoResponse:
+    full_path, canonical, _ = resolve_safe_pdf_path(pdf, settings)
+    norm_bbox = _parse_bbox_param(bbox)
+    try:
+        return engine.inspect_region(
+            pdf_path=full_path,
+            canonical_rel=canonical,
+            page_1b=page,
+            bbox=norm_bbox,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

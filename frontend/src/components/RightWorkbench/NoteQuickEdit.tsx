@@ -5,11 +5,13 @@ import type { ContextCardItem } from '../../types/workbench';
 
 interface NoteQuickEditProps {
   card: ContextCardItem;
+  injectedDraft?: { text: string; nonce: number } | null;
   onSaveNote: (noteMd: string) => Promise<void>;
 }
 
 export const NoteQuickEdit: React.FC<NoteQuickEditProps> = ({
   card,
+  injectedDraft,
   onSaveNote,
 }) => {
   const [draft, setDraft] = useState(card.noteMd || '');
@@ -20,6 +22,14 @@ export const NoteQuickEdit: React.FC<NoteQuickEditProps> = ({
   useEffect(() => {
     setDraft(card.noteMd || '');
   }, [card.noteMd, card.blockId]);
+
+  useEffect(() => {
+    if (!injectedDraft || !injectedDraft.text) return;
+    setDraft((prev) =>
+      prev.trim() ? `${prev.trim()}\n\n${injectedDraft.text}` : injectedDraft.text
+    );
+    setEditing(true);
+  }, [injectedDraft]);
 
   const isDirty = draft.trim() !== (card.noteMd || '').trim();
 

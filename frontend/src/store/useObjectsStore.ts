@@ -50,6 +50,7 @@ interface ObjectsState {
   refreshSiyuanStatus: () => Promise<void>;
   setSelectedNotebookId: (notebookId: string) => void;
   loadObjectsForPdf: (pdf: string) => Promise<PromotedObjectItem[]>;
+  registerExternalObjects: (items: PromotedObjectItem[]) => void;
   findMatchingPromoted: (
     pdf: string,
     page: number,
@@ -105,15 +106,19 @@ export const useObjectsStore = create<ObjectsState>((set, get) => ({
       const sorted = [...res.objects].sort(
         (a, b) => a.page - b.page || a.bbox[1] - b.bbox[1]
       );
+      const extObjs = res.external_dep_objects || [];
       set((s) => ({
         indexDocId: res.index_doc_id,
         indexDocHpath: res.index_doc_hpath,
         selectedNotebookId: res.notebook_id || s.selectedNotebookId,
         objects: sorted,
-        objectsById: buildMap(sorted),
+        objectsById: {
+          ...buildMap(extObjs),
+          ...buildMap(sorted),
+        },
         lastError: null,
       }));
-      return sorted;
+      return [...sorted, ...extObjs];
     } catch (err) {
       // 若思源未开启，不阻塞 PDF 纯阅读体验，仅记录状态提示
       set({
@@ -126,6 +131,14 @@ export const useObjectsStore = create<ObjectsState>((set, get) => ({
       return [];
     }
   },
+
+  registerExternalObjects: (items) =>
+    set((s) => ({
+      objectsById: {
+        ...buildMap(items),
+        ...s.objectsById,
+      },
+    })),
 
   findMatchingPromoted: (pdf, page, bbox) => {
     return get().objects.find(

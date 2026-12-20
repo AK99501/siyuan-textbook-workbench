@@ -19,6 +19,14 @@ class Settings(BaseSettings):
     backend_host: str = "127.0.0.1"
     backend_port: int = 8765
 
+    # Phase 4 可选本地 OCR / AI 推导扩展点配置（默认使用内置零依赖启发式实现）
+    ext_ocr_provider: str = "pymupdf_heuristic"
+    ext_ocr_endpoint: str = "http://127.0.0.1:8502/predict"
+    ext_llm_provider: str = "template_heuristic"
+    ext_llm_base_url: str = "http://127.0.0.1:11434/v1"
+    ext_llm_model: str = "qwen2.5-math:7b"
+    ext_llm_api_key: str = ""
+
     model_config = SettingsConfigDict(
         env_file=str(PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",
@@ -44,6 +52,12 @@ class Settings(BaseSettings):
     @property
     def samples_dir(self) -> Path:
         path = self.data_dir / "samples"
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    @property
+    def sessions_dir(self) -> Path:
+        path = self.data_dir / "sessions"
         path.mkdir(parents=True, exist_ok=True)
         return path
 

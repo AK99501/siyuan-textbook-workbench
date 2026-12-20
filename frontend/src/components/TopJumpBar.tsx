@@ -2,9 +2,12 @@ import React from 'react';
 import {
   ArrowLeft,
   BookOpen,
+  Crop,
   ExternalLink,
   Eye,
   EyeOff,
+  FolderClock,
+  Network,
   PanelLeft,
   PanelRight,
   RotateCcw,
@@ -20,6 +23,8 @@ import {
   navigateToSiyuanBlock,
   openExternalFullscreenUrl,
 } from '../utils/hostBridge';
+import { SessionModal } from './SessionModal';
+import { DependencyGraphModal } from './DependencyGraphModal';
 import type { JumpStackNode } from '../types/workbench';
 
 export const TopJumpBar: React.FC = () => {
@@ -31,10 +36,12 @@ export const TopJumpBar: React.FC = () => {
     leftDrawerOpen,
     rightPanelOpen,
     showHotspots,
+    boxSelectMode,
     setZoom,
     toggleLeftDrawer,
     toggleRightPanel,
     toggleHotspots,
+    toggleBoxSelectMode,
     requestScrollTo,
     triggerFlash,
   } = useReaderStore();
@@ -42,6 +49,8 @@ export const TopJumpBar: React.FC = () => {
   const { nodes, activeNodeId, jumpToNode, popLatestOrigin, clearStack } =
     useStackStore();
   const { cards, setActiveCard } = useCardsStore();
+  const [sessionOpen, setSessionOpen] = React.useState(false);
+  const [graphOpen, setGraphOpen] = React.useState(false);
 
   const isEmbedded = isEmbeddedInSiyuan();
   const assocDocId = getAssociatedDocId();
@@ -169,6 +178,33 @@ export const TopJumpBar: React.FC = () => {
 
       <div className="top-bar-right">
         <button
+          className={`back-origin-btn ${boxSelectMode ? 'box-mode-on' : ''}`}
+          onClick={toggleBoxSelectMode}
+          title="手动框选建卡（无 hyperref / 扫描版 PDF 专用；也可直接按住 Alt + 鼠标左键拖拽）"
+        >
+          <Crop size={14} />
+          <span>{boxSelectMode ? '退出框选' : '框选建卡'}</span>
+        </button>
+
+        <button
+          className="back-origin-btn"
+          onClick={() => setGraphOpen(true)}
+          title="打开公式/定理依赖有向图谱视图（含跨书依赖边）"
+        >
+          <Network size={14} />
+          <span>依赖图谱</span>
+        </button>
+
+        <button
+          className="back-origin-btn"
+          onClick={() => setSessionOpen(true)}
+          title="保存或恢复当前非线性阅读会话现场"
+        >
+          <FolderClock size={14} />
+          <span>会话</span>
+        </button>
+
+        <button
           className={`icon-btn ${showHotspots ? 'active' : ''}`}
           onClick={toggleHotspots}
           title={showHotspots ? '隐藏引用热区高亮边框' : '显示引用热区高亮边框'}
@@ -223,6 +259,9 @@ export const TopJumpBar: React.FC = () => {
           <PanelRight size={16} />
         </button>
       </div>
+
+      {sessionOpen && <SessionModal onClose={() => setSessionOpen(false)} />}
+      {graphOpen && <DependencyGraphModal onClose={() => setGraphOpen(false)} />}
     </header>
   );
 };

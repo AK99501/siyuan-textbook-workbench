@@ -12,6 +12,10 @@ from app.config import Settings
 from app.models.siyuan_schemas import (
     TB_TYPE_LABELS_CN,
     BacklinkItem,
+    DependencyGraphResponse,
+    GlobalObjectSearchResponse,
+    GraphEdgeItem,
+    GraphNodeItem,
     ObjectDetailResponse,
     ObjectListResponse,
     PromoteObjectRequest,
@@ -498,13 +502,146 @@ class SiyuanClientService:
                 objects.append(item)
 
         objects.sort(key=lambda o: (o.page, o.bbox[1]))
+
+        # Phase 4: 自动水合跨书前置依赖对象，确保右侧工作台跨书依赖芯片零延迟展示书名、切片与笔记
+        local_ids = {o.block_id for o in objects}
+        ext_map: dict[str, PromotedObjectItem] = {}
+        for obj in objects:
+            for dep_id in obj.deps:
+                if dep_id not in local_ids and dep_id not in ext_map:
+                    ext_obj = self._hydrate_block(dep_id)
+                    if ext_obj:
+                        ext_map[dep_id] = ext_obj
+
         return ObjectListResponse(
             pdf=pdf,
             index_doc_id=doc_id,
             index_doc_hpath=hpath,
             notebook_id=nb_id,
             objects=objects,
+            external_dep_objects=list(ext_map.values()),
         )
+
+    def search_all_objects(
+        self, query: str = "", exclude_pdf: str | None = None
+    ) -> GlobalObjectSearchResponse:
+        """Search all promoted textbook objects across every textbook in SiYuan."""
+        candidate_ids: list[str] = []
+
+        # 1. 遍历本地已知结构索引文档的实时 AST（零延迟覆盖刚转正的跨书块）
+        pointers = self._read_pointers()
+        for ptr_pdf, ptr_info in pointers.items():
+            if exclude_pdf and ptr_pdf == exclude_pdf:
+                continue
+            idx_doc_id = ptr_info.get("doc_id")
+            if idx_doc_id and self._doc_exists_ast(idx_doc_id):
+                children = self._post("/api/block/getChildBlocks", {"id": idx_doc_id}) or []
+                for ch in children:
+                    cid = ch.get("id")
+                    if isinstance(cid, str) and cid not in candidate_ids:
+                        candidate_ids.append(cid)
+
+        # 2. SQL 全局兜底联合检索（覆盖在任意其他思源文档中带 custom-tb-pdf 的块）
+        where_clause = "WHERE name='custom-tb-pdf'"
+        if exclude_pdf:
+            where_clause += f" AND value!='{_escape_sql(exclude_pdf)}'"
+        sql_rows = (
+            self._post(
+                "/api/query/sql",
+                {"stmt": f"SELECT block_id FROM attributes {where_clause} LIMIT 300"},
+            )
+            or []
+        )
+        for row in sql_rows:
+            bid = row.get("block_id")
+            if isinstance(bid, str) and bid not in candidate_ids:
+                candidate_ids.append(bid)
+
+        q_low = query.strip().lower()
+        results: list[PromotedObjectItem] = []
+        for bid in candidate_ids:
+            item = self._hydrate_block(bid)
+            if not item:
+                continue
+            if exclude_pdf and item.pdf == exclude_pdf:
+                continue
+            if q_low:
+                haystack = f"{item.label} {item.pdf} {item.note_md} {item.type}".lower()
+                if q_low not in haystack:
+                    continue
+            results.append(item)
+
+        results.sort(key=lambda o: (o.pdf, o.page, o.bbox[1]))
+        return GlobalObjectSearchResponse(total=len(results), objects=results)
+
+    def build_dependency_graph(
+        self, pdf: str, include_cross_book: bool = True
+    ) -> DependencyGraphResponse:
+        """Build topological DAG of promoted formulas/definitions/theorems (including cross-book edges)."""
+        book_res = self.list_objects(pdf)
+        node_objs: dict[str, PromotedObjectItem] = {
+            o.block_id: o for o in book_res.objects
+        }
+
+        if include_cross_book:
+            for ext in book_res.external_dep_objects:
+                node_objs[ext.block_id] = ext
+            # 同时检查其他书中是否反向依赖了本书对象
+            all_other = self.search_all_objects(exclude_pdf=pdf).objects
+            local_set = {o.block_id for o in book_res.objects}
+            for other in all_other:
+                if any(d in local_set for d in other.deps):
+                    node_objs[other.block_id] = other
+
+        edges: list[GraphEdgeItem] = []
+        parents_of: dict[str, list[str]] = {nid: [] for nid in node_objs}
+
+        for nid, obj in list(node_objs.items()):
+            for dep_id in obj.deps:
+                if dep_id not in node_objs and include_cross_book:
+                    hydrated_dep = self._hydrate_block(dep_id)
+                    if hydrated_dep:
+                        node_objs[dep_id] = hydrated_dep
+                        parents_of[dep_id] = []
+                if dep_id in node_objs and dep_id != nid:
+                    edges.append(GraphEdgeItem(source=dep_id, target=nid))
+                    parents_of.setdefault(nid, []).append(dep_id)
+
+        # 计算带环保护的拓扑分层深度 (0 = 基础定义/公理 -> 1 -> 2 ...)
+        memo_layer: dict[str, int] = {}
+        visiting: set[str] = set()
+
+        def _calc_layer(nid: str) -> int:
+            if nid in memo_layer:
+                return memo_layer[nid]
+            if nid in visiting:
+                return 0
+            visiting.add(nid)
+            p_list = parents_of.get(nid, [])
+            depth = 0 if not p_list else 1 + max(_calc_layer(p) for p in p_list)
+            visiting.remove(nid)
+            memo_layer[nid] = depth
+            return depth
+
+        nodes: list[GraphNodeItem] = []
+        for nid, obj in node_objs.items():
+            nodes.append(
+                GraphNodeItem(
+                    id=nid,
+                    label=obj.label,
+                    type=obj.type,
+                    pdf=obj.pdf,
+                    book_name=Path(obj.pdf).stem,
+                    page=obj.page,
+                    bbox=obj.bbox,
+                    has_note=bool(obj.note_md.strip()),
+                    is_external=(obj.pdf != pdf),
+                    layer=_calc_layer(nid),
+                )
+            )
+
+        nodes.sort(key=lambda n: (n.layer, n.is_external, n.page, n.bbox[1]))
+        return DependencyGraphResponse(pdf=pdf, nodes=nodes, edges=edges)
 
     def promote_object(self, req: PromoteObjectRequest) -> PromotedObjectItem:
         obj_type: TbObjectType = req.type or infer_default_tb_type(req.label)

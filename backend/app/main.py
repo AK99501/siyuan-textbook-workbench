@@ -8,13 +8,15 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import PROJECT_ROOT, Settings, get_settings
 from app.models.pdf_schemas import HealthResponse
+from app.routers.extension_router import router as extension_router
 from app.routers.object_router import router as object_router
 from app.routers.pdf_router import router as pdf_router
+from app.routers.session_router import router as session_router
 from app.services.siyuan_client import SiyuanClientService
 
 app = FastAPI(
     title="SiYuan Nonlinear Math Textbook Workbench API",
-    version="0.3.0-phase3",
+    version="0.4.0-phase4",
 )
 
 app.add_middleware(
@@ -35,6 +37,8 @@ app.add_middleware(
 
 app.include_router(pdf_router)
 app.include_router(object_router)
+app.include_router(session_router)
+app.include_router(extension_router)
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -42,7 +46,7 @@ def health_check(settings: Settings = Depends(get_settings)) -> HealthResponse:
     sy_ok = SiyuanClientService(settings).ping_quick()
     return HealthResponse(
         status="ok",
-        version="0.3.0-phase3",
+        version="0.4.0-phase4",
         siyuan_data_dir=str(settings.siyuan_data_dir),
         assets_dir_exists=settings.assets_dir.is_dir(),
         samples_dir_exists=settings.samples_dir.is_dir(),

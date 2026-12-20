@@ -15,6 +15,7 @@ from app.models.pdf_schemas import (
     PdfLinksResponse,
     PdfListItem,
     PdfMetaResponse,
+    PdfRegionInfoResponse,
     TocNode,
 )
 from app.services.cache_store import LocalCacheStore, compute_pdf_hash
@@ -648,3 +649,99 @@ class PdfEngineService:
 
         self.cache.write_bytes_atomic(cached_png, png_bytes)
         return png_bytes
+
+    def inspect_region(
+        self,
+        pdf_path: Path,
+        canonical_rel: str,
+        page_1b: int,
+        bbox: NormalizedBBox,
+    ) -> PdfRegionInfoResponse:
+        """Extract text & suggest smart label/type for manually box-selected PDF region."""
+        nx0, ny0, nx1, ny1 = (
+            max(0.0, min(1.0, bbox[0])),
+            max(0.0, min(1.0, bbox[1])),
+            max(0.0, min(1.0, bbox[2])),
+            max(0.0, min(1.0, bbox[3])),
+        )
+        if nx1 - nx0 < 0.01 or ny1 - ny0 < 0.01:
+            raise ValueError("手动框选区域过小")
+
+        norm_bbox: NormalizedBBox = (
+            round(nx0, 4),
+            round(ny0, 4),
+            round(nx1, 4),
+            round(ny1, 4),
+        )
+        with pymupdf.open(pdf_path) as doc:
+            if page_1b < 1 or page_1b > doc.page_count:
+                raise ValueError(f"页码超出范围: {page_1b}")
+            page = doc[page_1b - 1]
+            rect = page.rect
+            clip = pymupdf.Rect(
+                rect.x0 + norm_bbox[0] * rect.width,
+                rect.y0 + norm_bbox[1] * rect.height,
+                rect.x0 + norm_bbox[2] * rect.width,
+                rect.y0 + norm_bbox[3] * rect.height,
+            )
+            raw_text = page.get_textbox(clip).strip()
+
+        clean_single = re.sub(r"\s+", " ", raw_text).strip()
+        is_scanned = len(clean_single) < 2
+
+        if is_scanned:
+            return PdfRegionInfoResponse(
+                pdf=canonical_rel,
+                page=page_1b,
+                bbox=norm_bbox,
+                extracted_text="",
+                suggested_label=f"p.{page_1b} 框选切片",
+                suggested_type="excerpt",
+                is_scanned_or_empty_text=True,
+            )
+
+        # 智能识别定理 / 定义 / 插图 / 公式编号
+        suggested_type = "excerpt"
+        suggested_label = f"p.{page_1b} 框选摘录"
+
+        head_match = re.match(
+            r"^((?:定义|定理|引理|命题|推论|公理|例|Definition|Theorem|Lemma|Proposition|Corollary|Example)\s*[\dA-Za-z.\-]+)",
+            clean_single,
+            re.IGNORECASE,
+        )
+        fig_match = re.match(
+            r"^((?:Figure|Fig\.?|图)\s*[\dA-Za-z.\-]+)",
+            clean_single,
+            re.IGNORECASE,
+        )
+        eq_tag_match = re.search(r"\((\d+(?:\.\d+)+|[A-Za-z]?\d+)\)\s*$", raw_text)
+
+        if head_match:
+            suggested_label = head_match.group(1).strip()
+            low = suggested_label.lower()
+            if "定义" in suggested_label or "def" in low:
+                suggested_type = "definition"
+            else:
+                suggested_type = "theorem"
+        elif fig_match:
+            suggested_label = fig_match.group(1).strip()
+            suggested_type = "figure"
+        elif eq_tag_match:
+            suggested_label = f"公式 ({eq_tag_match.group(1)})"
+            suggested_type = "formula"
+        elif any(sym in clean_single for sym in ("=", "≤", "≥", "∫", "∑", "∂", "∀", "∃")):
+            suggested_type = "formula"
+            suggested_label = f"p.{page_1b} 框选公式"
+        else:
+            snippet = clean_single[:16].rstrip("，。,:：;；")
+            suggested_label = snippet if snippet else f"p.{page_1b} 框选摘录"
+
+        return PdfRegionInfoResponse(
+            pdf=canonical_rel,
+            page=page_1b,
+            bbox=norm_bbox,
+            extracted_text=raw_text[:600],
+            suggested_label=suggested_label,
+            suggested_type=suggested_type,  # type: ignore[arg-type]
+            is_scanned_or_empty_text=False,
+        )

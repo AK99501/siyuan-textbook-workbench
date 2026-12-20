@@ -45,6 +45,7 @@ interface CardsState {
     cardId: string,
     patch: Partial<Pick<ContextCardItem, 'label' | 'objType' | 'noteMd' | 'deps'>>
   ) => void;
+  restoreCardsSnapshot: (cards: ContextCardItem[]) => void;
   resetForBook: () => void;
 }
 
@@ -244,6 +245,12 @@ export const useCardsStore = create<CardsState>((set, get) => ({
     set((s) => ({
       cards: s.cards.map((c) => (c.cardId === cardId ? { ...c, ...patch } : c)),
     })),
+
+  restoreCardsSnapshot: (cards) =>
+    set({
+      cards,
+      activeCardId: cards[0]?.cardId ?? null,
+    }),
 
   resetForBook: () => set({ cards: [], activeCardId: null }),
 }));

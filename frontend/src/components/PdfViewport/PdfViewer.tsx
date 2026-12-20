@@ -2,14 +2,16 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
-import { getPdfRawUrl } from '../../api/client';
+import { apiInspectPdfRegion, getPdfRawUrl } from '../../api/client';
 import { useReaderStore } from '../../store/useReaderStore';
 import { useCardsStore } from '../../store/useCardsStore';
 import { useObjectsStore } from '../../store/useObjectsStore';
 import { useStackStore } from '../../store/useStackStore';
 import { HotspotLayer } from './HotspotLayer';
+import { BoxSelectLayer } from './BoxSelectLayer';
 import type {
   InternalLinkItem,
+  NormalizedBBox,
   PageSizeItem,
   PromotedObjectItem,
 } from '../../types/workbench';
@@ -30,9 +32,11 @@ interface SinglePageCanvasProps {
   links: InternalLinkItem[];
   promotedObjects: PromotedObjectItem[];
   showHotspots: boolean;
+  boxSelectMode: boolean;
   flashBBox: [number, number, number, number] | null;
   onActivateLink: (link: InternalLinkItem) => void;
   onActivatePromoted: (obj: PromotedObjectItem) => void;
+  onBoxSelected: (pageNumber: number, bbox: NormalizedBBox) => void;
 }
 
 const SinglePageSlot: React.FC<SinglePageCanvasProps> = React.memo(
@@ -45,9 +49,11 @@ const SinglePageSlot: React.FC<SinglePageCanvasProps> = React.memo(
     links,
     promotedObjects,
     showHotspots,
+    boxSelectMode,
     flashBBox,
     onActivateLink,
     onActivatePromoted,
+    onBoxSelected,
   }) => {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const renderTaskRef = useRef<RenderTask | null>(null);
@@ -133,6 +139,11 @@ const SinglePageSlot: React.FC<SinglePageCanvasProps> = React.memo(
               onActivateLink={onActivateLink}
               onActivatePromoted={onActivatePromoted}
             />
+            <BoxSelectLayer
+              pageNumber={pageNumber}
+              boxSelectMode={boxSelectMode}
+              onBoxSelected={onBoxSelected}
+            />
           </>
         ) : (
           <div className="page-placeholder">p. {pageNumber}</div>
@@ -150,12 +161,14 @@ export const PdfViewer: React.FC = () => {
     linksByPage,
     zoom,
     showHotspots,
+    boxSelectMode,
     loading,
     error,
     scrollRequest,
     flashHighlight,
     rightPanelOpen,
     toggleRightPanel,
+    setBoxSelectMode,
     setCurrentViewportPos,
   } = useReaderStore();
 
@@ -350,6 +363,72 @@ export const PdfViewer: React.FC = () => {
     [rightPanelOpen, toggleRightPanel, openPromotedObjectCard]
   );
 
+  const handleBoxSelected = useCallback(
+    async (pageNumber: number, bbox: NormalizedBBox) => {
+      if (!currentPdf) return;
+      const scrollTop = containerRef.current?.scrollTop ?? 0;
+      if (!rightPanelOpen) {
+        toggleRightPanel();
+      }
+      // 单次框选完成后自动恢复普通阅读指针（若按住 Alt 仍可随时继续框选）
+      setBoxSelectMode(false);
+
+      let label = `p.${pageNumber} 框选切片`;
+      let objType: 'formula' | 'definition' | 'theorem' | 'figure' | 'excerpt' =
+        'excerpt';
+      let previewText = '';
+
+      try {
+        const info = await apiInspectPdfRegion(currentPdf, pageNumber, bbox);
+        label = info.suggested_label;
+        objType = info.suggested_type;
+        previewText = info.extracted_text;
+      } catch {
+        // 扫描版或解析失败时优雅降级使用默认框选标签
+      }
+
+      const card = openOrFocusCard({
+        pdf: currentPdf,
+        label,
+        objType,
+        targetPage: pageNumber,
+        bbox,
+        sourcePage: pageNumber,
+        sourceBBox: bbox,
+        previewText,
+      });
+
+      pushJump({
+        originTitle: `框选点 p.${pageNumber}`,
+        targetTitle: `${label} · p.${pageNumber}`,
+        originPage: pageNumber,
+        originScrollTop: scrollTop,
+        originHighlightBBox: bbox,
+        targetCardId: card.cardId,
+        targetPage: pageNumber,
+        chainedFromCard: false,
+      });
+    },
+    [
+      currentPdf,
+      rightPanelOpen,
+      toggleRightPanel,
+      setBoxSelectMode,
+      openOrFocusCard,
+      pushJump,
+    ]
+  );
+
+  // 支持按 Esc 退出框选模式
+  useEffect(() => {
+    if (!boxSelectMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBoxSelectMode(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [boxSelectMode, setBoxSelectMode]);
+
   if (loading && !meta) {
     return (
       <main className="pdf-main-viewport center-state">
@@ -403,9 +482,11 @@ export const PdfViewer: React.FC = () => {
               links={pageLinks}
               promotedObjects={pagePromoted}
               showHotspots={showHotspots}
+              boxSelectMode={boxSelectMode}
               flashBBox={flashBBox}
               onActivateLink={handleActivateLink}
               onActivatePromoted={handleActivatePromoted}
+              onBoxSelected={(p, bb) => void handleBoxSelected(p, bb)}
             />
           );
         })}

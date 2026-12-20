@@ -20,6 +20,7 @@ interface StackState {
   pushJump: (input: PushJumpInput) => void;
   jumpToNode: (nodeId: string) => JumpStackNode | null;
   popLatestOrigin: () => JumpStackNode | null;
+  restoreStackSnapshot: (nodes: JumpStackNode[]) => void;
   clearStack: () => void;
 }
 
@@ -119,6 +120,12 @@ export const useStackStore = create<StackState>((set, get) => ({
     });
     return popped;
   },
+
+  restoreStackSnapshot: (nodes) =>
+    set({
+      nodes,
+      activeNodeId: nodes[nodes.length - 1]?.nodeId ?? null,
+    }),
 
   clearStack: () => set({ nodes: [], activeNodeId: null }),
 }));
