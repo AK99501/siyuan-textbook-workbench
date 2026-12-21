@@ -39,8 +39,11 @@ Write-Host "[3/4] Assembling prebuilt release archive (strictly excluding .env, 
 $StageDir = Join-Path $ReleaseDir "_stage_prebuilt"
 New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
 
-foreach ($topFile in @(".env.example", ".gitignore", "LICENSE", "README.md")) {
-    Copy-Item -Path (Join-Path $ProjectRoot $topFile) -Destination (Join-Path $StageDir $topFile) -Force
+foreach ($topFile in @(".env.example", ".gitattributes", ".gitignore", "LICENSE", "README.md")) {
+    $tp = Join-Path $ProjectRoot $topFile
+    if (Test-Path $tp) {
+        Copy-Item -Path $tp -Destination (Join-Path $StageDir $topFile) -Force
+    }
 }
 Copy-Item -Path (Join-Path $ProjectRoot "docs") -Destination (Join-Path $StageDir "docs") -Recurse -Force
 Copy-Item -Path (Join-Path $ProjectRoot "scripts") -Destination (Join-Path $StageDir "scripts") -Recurse -Force
@@ -63,7 +66,7 @@ foreach ($feItem in @("package.json", "package-lock.json", "tsconfig.json", "vit
 # Plugin (源码 + 预编译 dist，排除 node_modules)
 $StagePlugin = Join-Path $StageDir "plugin"
 New-Item -ItemType Directory -Force -Path $StagePlugin | Out-Null
-foreach ($plItem in @("package.json", "package-lock.json", "tsconfig.json", "plugin.json", "build.mjs", "README.md", "icon.png", "i18n", "src", "dist")) {
+foreach ($plItem in @("package.json", "package-lock.json", "tsconfig.json", "plugin.json", "build.mjs", "README.md", "README_en_US.md", "icon.png", "preview.png", "i18n", "src", "dist")) {
     $srcPath = Join-Path $ProjectRoot "plugin\$plItem"
     if (Test-Path $srcPath) {
         Copy-Item -Path $srcPath -Destination (Join-Path $StagePlugin $plItem) -Recurse -Force

@@ -97,11 +97,19 @@ export function silentStartBackendProcess(scriptPath: string): {
       };
     }
 
-    const child = cp.spawn('cmd.exe', ['/c', scriptPath], {
-      detached: true,
-      windowsHide: true,
-      stdio: 'ignore',
-    });
+    const isWin =
+      typeof navigator !== 'undefined' &&
+      navigator.userAgent.toLowerCase().includes('windows');
+    const child = isWin
+      ? cp.spawn('cmd.exe', ['/c', scriptPath], {
+          detached: true,
+          windowsHide: true,
+          stdio: 'ignore',
+        })
+      : cp.spawn('/bin/sh', [scriptPath], {
+          detached: true,
+          stdio: 'ignore',
+        });
     if (child && typeof child.unref === 'function') {
       child.unref();
     }

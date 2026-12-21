@@ -20,7 +20,13 @@ await esbuild.build({
   minify: false,
 });
 
-for (const file of ['plugin.json', 'README.md', 'icon.png']) {
+for (const file of [
+  'plugin.json',
+  'README.md',
+  'README_en_US.md',
+  'icon.png',
+  'preview.png',
+]) {
   const srcFile = path.join(__dirname, file);
   if (fs.existsSync(srcFile)) {
     fs.copyFileSync(srcFile, path.join(distDir, file));
