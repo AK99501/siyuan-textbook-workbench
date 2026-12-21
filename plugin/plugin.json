@@ -2,7 +2,7 @@
   "name": "siyuan-textbook-workbench",
   "author": "AK99501",
   "url": "https://github.com/AK99501/siyuan-textbook-workbench",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "minAppVersion": "3.1.0",
   "backends": ["windows", "linux", "darwin"],
   "frontends": ["desktop", "desktop-window", "browser-desktop"],

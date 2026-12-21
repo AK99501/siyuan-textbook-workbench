@@ -1,6 +1,6 @@
 {
   "name": "siyuan-textbook-workbench-plugin",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "非线性数学教材阅读工作台 - 思源极薄启动器与标签页容器插件",
   "scripts": {

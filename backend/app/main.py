@@ -16,7 +16,7 @@ from app.services.siyuan_client import SiyuanClientService
 
 app = FastAPI(
     title="SiYuan Nonlinear Math Textbook Workbench API",
-    version="0.4.0",
+    version="0.4.1",
 )
 
 app.add_middleware(
@@ -45,7 +45,7 @@ def health_check(settings: Settings = Depends(get_settings)) -> HealthResponse:
     sy_ok = SiyuanClientService(settings).ping_quick()
     return HealthResponse(
         status="ok",
-        version="0.4.0",
+        version="0.4.1",
         siyuan_data_dir=str(settings.siyuan_data_dir),
         assets_dir_exists=settings.assets_dir.is_dir(),
         samples_dir_exists=settings.samples_dir.is_dir(),

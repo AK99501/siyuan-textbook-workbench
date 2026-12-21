@@ -1,7 +1,7 @@
 # 非线性数学教材阅读工作台 · SiYuan Textbook Workbench
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v0.4.0-2563eb?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v0.4.1-2563eb?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/SiYuan-%E2%89%A53.1.0-059669?style=flat-square" alt="SiYuan >= 3.1.0" />
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/Offline-PDF.js%20%2B%20KaTeX-7c3aed?style=flat-square" alt="100% Offline" />
@@ -92,7 +92,7 @@ flowchart LR
 
 1. **环境准备**：已安装 **思源笔记桌面端**（`≥ 3.1.0`）与 **Python `3.10+`**。
 2. **下载与一键初始化**：
-   - 前往 [GitHub Releases](https://github.com/AK99501/siyuan-textbook-workbench/releases) 下载 `siyuan-textbook-workbench-v0.4.0-prebuilt.zip` 并解压到本地目录（建议路径不含特殊符号）；
+   - 前往 [GitHub Releases](https://github.com/AK99501/siyuan-textbook-workbench/releases) 下载 `siyuan-textbook-workbench-v0.4.1-prebuilt.zip` 并解压到本地目录（建议路径不含特殊符号）；
    - 在解压目录打开 PowerShell 执行初始化（会自动创建虚拟环境、安装轻量 Python 依赖并生成默认 `.env`）：
      ```powershell
      powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1

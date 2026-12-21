@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-$Version = "v0.4.0"
+$Version = "v0.4.1"
 
 # 强制缓存隔离于项目 .cache 目录
 $env:npm_config_cache = Join-Path $ProjectRoot ".cache\npm"
