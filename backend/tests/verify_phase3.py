@@ -99,13 +99,18 @@ def main() -> None:
         f"  - index.js 体积: {(deployed_dir / 'index.js').stat().st_size // 1024} KB"
     )
 
-    # 3. 验证 CORS 对思源随机端口与 Electron null Origin 的兼容性
-    for test_origin in ["http://127.0.0.1:60172", "null"]:
-        r_cors = client.get("/health", headers={"Origin": test_origin})
-        assert r_cors.status_code == 200
-        allow_hdr = r_cors.headers.get("access-control-allow-origin")
-        assert allow_hdr in (test_origin, "*"), f"CORS 未放行 Origin={test_origin}: {allow_hdr}"
-    print("\n[3/4] 思源随机端口 (60172) 与 Electron Origin CORS 预检放行校验通过")
+    # 3. 验证 CORS 放行思源动态本地端口 (如 60172) 且拒绝不安全的 null Origin
+    r_local_origin = client.get("/health", headers={"Origin": "http://127.0.0.1:60172"})
+    assert r_local_origin.status_code == 200
+    allow_hdr = r_local_origin.headers.get("access-control-allow-origin")
+    assert allow_hdr == "http://127.0.0.1:60172", f"CORS 未放行本地随机端口: {allow_hdr}"
+
+    r_null_origin = client.get("/health", headers={"Origin": "null"})
+    assert r_null_origin.status_code == 200
+    assert (
+        "access-control-allow-origin" not in r_null_origin.headers
+    ), f"CORS 不应放行 Origin=null: {r_null_origin.headers.get('access-control-allow-origin')}"
+    print("\n[3/4] 思源随机端口 (60172) CORS 放行与 null Origin 拒绝校验通过")
 
     # 4. 真实演练 start-backend.cmd 静默拉起与 /health 探测闭环
     start_cmd = PROJECT_ROOT / "scripts" / "start-backend.cmd"

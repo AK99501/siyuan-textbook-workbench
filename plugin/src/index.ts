@@ -261,6 +261,16 @@ export default class TextbookWorkbenchPlugin extends Plugin {
           if (typeof pages !== 'number') return;
           this.pageCountCache.set(parsed.pdf, pages);
           if (pages >= threshold) {
+            // 注：异步探测回调阶段同步 event.preventDefault() 已过时机，首次未命中缓存时可能已同时触发宿主默认打开；
+            // 页数现已写入 pageCountCache，下次点击即可在同步阶段直接拦截。此处按用户配置对齐 auto_open 与 prompt 行为：
+            if (this.settings.autoRecognizeMode === 'auto_open') {
+              this.openWorkbenchTab({
+                pdf: parsed.pdf,
+                page: parsed.page,
+                docId,
+              });
+              return;
+            }
             confirm(
               `检测到长篇教材 PDF (${pages} 页)`,
               `「${parsed.pdf}」超过 ${threshold} 页阈值，是否切换到「非线性数学教材阅读工作台」标签页打开？`,

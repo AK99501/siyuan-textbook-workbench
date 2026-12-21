@@ -787,10 +787,16 @@ class SiyuanClientService:
             if dep_obj:
                 upstream.append(dep_obj)
 
-        # 查询同书（及跨文档 SQL）有哪些对象依赖了当前块
-        same_book_objs = self.list_objects(current.pdf).objects
+        # 查询同书及跨教材有哪些已转正对象依赖了当前块（对齐 build_dependency_graph 跨书扫描逻辑）
+        candidate_map: dict[str, PromotedObjectItem] = {
+            o.block_id: o for o in self.list_objects(current.pdf).objects
+        }
+        for other_obj in self.search_all_objects(exclude_pdf=current.pdf).objects:
+            candidate_map.setdefault(other_obj.block_id, other_obj)
         dependents = [
-            obj for obj in same_book_objs if block_id in obj.deps and obj.block_id != block_id
+            obj
+            for obj in candidate_map.values()
+            if block_id in obj.deps and obj.block_id != block_id
         ]
 
         # 查询思源原生反向引用 (refs 表)

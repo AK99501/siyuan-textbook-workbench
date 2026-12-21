@@ -93,11 +93,10 @@ def resolve_safe_pdf_path(
         source = "assets"
         canonical = f"assets/{sub_path}"
     else:
-        # 兼容直接传入思源 data 目录下的其他子目录 PDF
-        base_root = cfg.siyuan_data_dir.resolve()
-        candidate = (base_root / cleaned).resolve()
-        source = "assets"
-        canonical = cleaned
+        raise HTTPException(
+            status_code=400,
+            detail=f"仅支持访问 assets/ 或 samples/ 目录下的 PDF: {pdf_rel}",
+        )
 
     if not candidate.is_relative_to(base_root):
         raise HTTPException(status_code=403, detail="越权路径访问已被拒绝")

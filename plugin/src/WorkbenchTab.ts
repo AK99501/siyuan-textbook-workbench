@@ -20,6 +20,41 @@ export interface WorkbenchTabHostDeps {
   openSettingsDialog: () => void;
 }
 
+const SIYUAN_BLOCK_ID_RE = /^[0-9]{14}-[a-z0-9]{7}$/i;
+
+function resolveValidHttpOrigin(rawUrlOrOrigin: string | undefined): string | null {
+  if (!rawUrlOrOrigin || rawUrlOrOrigin === 'null') return null;
+  try {
+    const parsed = new URL(rawUrlOrOrigin);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.origin;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function isAllowedExternalHttpUrl(rawUrl: unknown): rawUrl is string {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function getPlatformManualStartCommand(userAgent?: string): string {
+  const ua = (
+    userAgent ??
+    (typeof navigator !== 'undefined' ? navigator.userAgent : '')
+  ).toLowerCase();
+  return ua.includes('windows')
+    ? 'powershell -ExecutionPolicy Bypass -File "<项目目录>\\scripts\\start-prod.ps1"'
+    : 'sh "<项目目录>/scripts/start-prod.sh"';
+}
+
 export function buildWorkbenchUrls(
   backendUrl: string,
   data: WorkbenchTabData
@@ -36,8 +71,79 @@ export function buildWorkbenchUrls(
   const externalUrl = `${base}/${externalQuery ? `?${externalQuery}` : ''}`;
 
   params.set('mode', 'embedded');
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    const hostOrigin = resolveValidHttpOrigin(window.location.origin);
+    if (hostOrigin) {
+      params.set('parentOrigin', hostOrigin);
+    }
+  }
   const embeddedUrl = `${base}/?${params.toString()}`;
   return { embeddedUrl, externalUrl };
+}
+
+export function buildOfflineCardElement(options: {
+  backendUrl: string;
+  errorMsg: string;
+  canSpawn: boolean;
+  manualCmd: string;
+  onSpawn?: () => void;
+  onRetry: () => void;
+  onCopy: () => void;
+}): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'tb-status-card-wrap';
+
+  const card = document.createElement('div');
+  card.className = 'tb-status-card';
+
+  const titleEl = document.createElement('h3');
+  titleEl.textContent = '本地教材解析服务尚未启动';
+
+  const probeP = document.createElement('p');
+  probeP.append(document.createTextNode('探测地址：'));
+  const probeCode = document.createElement('code');
+  probeCode.textContent = `${options.backendUrl}/health`;
+  probeP.appendChild(probeCode);
+
+  const errP = document.createElement('p');
+  errP.textContent = `状态详情：${options.errorMsg}`;
+
+  const guideP = document.createElement('p');
+  guideP.textContent =
+    '你可点击下方按钮后台拉起服务，或在终端运行以下单进程启动命令：';
+
+  const cmdBox = document.createElement('div');
+  cmdBox.className = 'tb-cmd-box';
+  cmdBox.textContent = options.manualCmd;
+
+  const actionsBox = document.createElement('div');
+  actionsBox.className = 'tb-status-actions';
+
+  if (options.canSpawn && options.onSpawn) {
+    const spawnBtn = document.createElement('button');
+    spawnBtn.type = 'button';
+    spawnBtn.className = 'tb-host-btn primary';
+    spawnBtn.textContent = '一键后台启动本地服务';
+    spawnBtn.addEventListener('click', options.onSpawn);
+    actionsBox.appendChild(spawnBtn);
+  }
+
+  const retryBtn = document.createElement('button');
+  retryBtn.type = 'button';
+  retryBtn.className = 'tb-host-btn';
+  retryBtn.textContent = '重新检测连接';
+  retryBtn.addEventListener('click', options.onRetry);
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'tb-host-btn';
+  copyBtn.textContent = '复制启动命令';
+  copyBtn.addEventListener('click', options.onCopy);
+
+  actionsBox.append(retryBtn, copyBtn);
+  card.append(titleEl, probeP, errP, guideP, cmdBox, actionsBox);
+  wrap.appendChild(card);
+  return wrap;
 }
 
 export function mountWorkbenchTab(
@@ -91,8 +197,7 @@ export function mountWorkbenchTab(
   stageEl.className = 'tb-plugin-stage';
 
   rootEl.append(hostBar, stageEl);
-  custom.element.innerHTML = '';
-  custom.element.appendChild(rootEl);
+  custom.element.replaceChildren(rootEl);
 
   let iframeEl: HTMLIFrameElement | null = null;
   let disposed = false;
@@ -110,54 +215,34 @@ export function mountWorkbenchTab(
     iframeEl = null;
     const settings = deps.getSettings();
     const canSpawn = canAutoLaunchLocalProcess();
-    const manualCmd =
-      'powershell -ExecutionPolicy Bypass -File "<项目目录>\\scripts\\start-prod.ps1"';
+    const manualCmd = getPlatformManualStartCommand();
 
-    stageEl.innerHTML = `
-      <div class="tb-status-card-wrap">
-        <div class="tb-status-card">
-          <h3>本地教材解析服务尚未启动</h3>
-          <p>探测地址：<code>${settings.backendUrl}/health</code></p>
-          <p>状态详情：${errorMsg}</p>
-          <p>你可点击下方按钮后台拉起服务，或在终端运行以下单进程启动命令：</p>
-          <div class="tb-cmd-box">${manualCmd}</div>
-          <div class="tb-status-actions">
-            ${
-              canSpawn
-                ? '<button type="button" class="tb-host-btn primary" data-action="spawn">一键后台启动本地服务</button>'
-                : ''
-            }
-            <button type="button" class="tb-host-btn" data-action="retry">重新检测连接</button>
-            <button type="button" class="tb-host-btn" data-action="copy">复制启动命令</button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    stageEl
-      .querySelector('[data-action="spawn"]')
-      ?.addEventListener('click', async () => {
-        const res = silentStartBackendProcess(settings.launcherScriptPath);
-        if (!res.started) {
-          showMessage(res.error || '启动失败', 5000, 'error');
-          return;
-        }
-        showMessage('已触发后台启动，正在等待服务就绪...', 3000, 'info');
-        await connectAndMount(true);
-      });
-
-    stageEl
-      .querySelector('[data-action="retry"]')
-      ?.addEventListener('click', () => {
+    const cardNode = buildOfflineCardElement({
+      backendUrl: settings.backendUrl,
+      errorMsg,
+      canSpawn,
+      manualCmd,
+      onSpawn: () => {
+        void (async () => {
+          const res = silentStartBackendProcess(settings.launcherScriptPath);
+          if (!res.started) {
+            showMessage(res.error || '启动失败', 5000, 'error');
+            return;
+          }
+          showMessage('已触发后台启动，正在等待服务就绪...', 3000, 'info');
+          await connectAndMount(true);
+        })();
+      },
+      onRetry: () => {
         void connectAndMount(false);
-      });
-
-    stageEl
-      .querySelector('[data-action="copy"]')
-      ?.addEventListener('click', () => {
+      },
+      onCopy: () => {
         void navigator.clipboard.writeText(manualCmd);
         showMessage('启动命令已复制到剪贴板', 2500, 'info');
-      });
+      },
+    });
+
+    stageEl.replaceChildren(cardNode);
   };
 
   const renderIframe = () => {
@@ -166,7 +251,6 @@ export function mountWorkbenchTab(
     const settings = deps.getSettings();
     const { embeddedUrl } = buildWorkbenchUrls(settings.backendUrl, tabData);
 
-    stageEl.innerHTML = '';
     const frame = document.createElement('iframe');
     frame.className = 'tb-plugin-iframe';
     frame.src = embeddedUrl;
@@ -174,29 +258,30 @@ export function mountWorkbenchTab(
     frame.addEventListener('load', () => {
       frame.contentWindow?.focus();
     });
-    stageEl.appendChild(frame);
+    stageEl.replaceChildren(frame);
     iframeEl = frame;
   };
 
   const connectAndMount = async (forceWaitPoll: boolean) => {
     if (disposed) return;
     const settings = deps.getSettings();
-    stageEl.innerHTML = `
-      <div class="tb-status-card-wrap">
-        <div class="tb-status-card">
-          <h3>正在连接教材阅读工作台...</h3>
-          <p id="tb-boot-progress">正在探测 ${settings.backendUrl}/health ...</p>
-        </div>
-      </div>
-    `;
-    const progressEl = stageEl.querySelector('#tb-boot-progress');
+
+    const wrap = document.createElement('div');
+    wrap.className = 'tb-status-card-wrap';
+    const card = document.createElement('div');
+    card.className = 'tb-status-card';
+    const heading = document.createElement('h3');
+    heading.textContent = '正在连接教材阅读工作台...';
+    const progressEl = document.createElement('p');
+    progressEl.textContent = `正在探测 ${settings.backendUrl}/health ...`;
+    card.append(heading, progressEl);
+    wrap.appendChild(card);
+    stageEl.replaceChildren(wrap);
 
     if (forceWaitPoll) {
       for (let i = 1; i <= 20; i++) {
         await new Promise((r) => window.setTimeout(r, 600));
-        if (progressEl) {
-          progressEl.textContent = `等待本地服务响应 (${i}/20)...`;
-        }
+        progressEl.textContent = `等待本地服务响应 (${i}/20)...`;
         const check = await probeBackendHealth(settings.backendUrl, 1500);
         if (check.ok) {
           renderIframe();
@@ -208,7 +293,7 @@ export function mountWorkbenchTab(
     }
 
     const health = await ensureBackendReady(settings, (msg) => {
-      if (progressEl) progressEl.textContent = msg;
+      progressEl.textContent = msg;
     });
 
     if (health.ok) {
@@ -218,9 +303,12 @@ export function mountWorkbenchTab(
     }
   };
 
-  // 接收 iframe 内部发来的跨窗口宿主指令（外部系统浏览器全屏打开 & 原生定位思源笔记块）
+  // 接收 iframe 内部发来的跨窗口宿主指令（严格校验 source、origin、协议与块 ID 格式）
   const handleWindowMessage = (event: MessageEvent) => {
     if (!iframeEl || event.source !== iframeEl.contentWindow) return;
+    const expectedOrigin = resolveValidHttpOrigin(deps.getSettings().backendUrl);
+    if (!expectedOrigin || event.origin !== expectedOrigin) return;
+
     const payload = event.data as {
       type?: string;
       url?: string;
@@ -228,9 +316,16 @@ export function mountWorkbenchTab(
     };
     if (!payload || typeof payload.type !== 'string') return;
 
-    if (payload.type === 'TB_OPEN_EXTERNAL' && payload.url) {
+    if (payload.type === 'TB_OPEN_EXTERNAL') {
+      if (!isAllowedExternalHttpUrl(payload.url)) return;
       openUrlInSystemBrowser(payload.url);
-    } else if (payload.type === 'TB_OPEN_SIYUAN_BLOCK' && payload.blockId) {
+    } else if (payload.type === 'TB_OPEN_SIYUAN_BLOCK') {
+      if (
+        typeof payload.blockId !== 'string' ||
+        !SIYUAN_BLOCK_ID_RE.test(payload.blockId)
+      ) {
+        return;
+      }
       openTab({
         app: deps.app,
         doc: { id: payload.blockId },
@@ -248,7 +343,9 @@ export function mountWorkbenchTab(
   externalBtn.addEventListener('click', () => {
     const settings = deps.getSettings();
     const { externalUrl } = buildWorkbenchUrls(settings.backendUrl, tabData);
-    openUrlInSystemBrowser(externalUrl);
+    if (isAllowedExternalHttpUrl(externalUrl)) {
+      openUrlInSystemBrowser(externalUrl);
+    }
   });
 
   settingBtn.addEventListener('click', () => {

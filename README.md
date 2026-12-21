@@ -101,7 +101,11 @@ flowchart LR
    - 打开根目录生成的 `.env`，确认 `SIYUAN_DATA_DIR` 指向你的思源工作空间 `data` 目录；
    - 如思源开启了 API 鉴权，从 **思源 → 设置 → 关于 → API token** 复制填入 `SIYUAN_API_TOKEN=`。
 4. **安装并启用思源插件**：
-   - 将 `release/package.zip` 解压至 `<思源 data 目录>\plugins\siyuan-textbook-workbench\`（或直接运行 `powershell -ExecutionPolicy Bypass -File .\scripts\sync-plugin.ps1`）；
+   - `prebuilt.zip` 已内置编译好的插件产物（无需 Node.js），直接执行：
+     ```powershell
+     powershell -ExecutionPolicy Bypass -File .\scripts\sync-plugin.ps1 -SkipBuild
+     ```
+     （或手动将解压目录下的 `plugin\dist\*` 复制到 `<思源 data 目录>\plugins\siyuan-textbook-workbench\`；若从 GitHub Releases 单独下载了 `package.zip`，则将 `package.zip` 解压至该插件目录即可）；
    - 在思源桌面端打开 **设置 → 集市 → 已下载 → 插件**，启用 **「非线性数学教材阅读工作台」**；
    - 打开该插件设置，将 **「后台静默启动脚本路径」** 填入本机 `<解压目录>\scripts\start-backend.cmd`（macOS / Linux 填 `<解压目录>/scripts/start-prod.sh`）。
 5. **开始阅读**：

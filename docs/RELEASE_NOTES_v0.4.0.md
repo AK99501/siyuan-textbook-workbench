@@ -12,5 +12,5 @@
 
 ## 下载附件选择指南
 
-- **`siyuan-textbook-workbench-v0.4.0-prebuilt.zip`（推荐绝大多数用户下载）**：已内置编译好的前端静态产物与离线字体库，**无需在电脑上安装 Node.js**，解压后运行 `scripts\setup.ps1` 即可单进程启动。
-- **`package.zip`**：思源标准插件安装包，解压至 `<思源工作空间>/data/plugins/siyuan-textbook-workbench/` 即可在思源插件列表中启用。
+- **`siyuan-textbook-workbench-v0.4.0-prebuilt.zip`（推荐绝大多数用户下载）**：已内置编译好的前端静态产物、离线字体库与插件 `plugin/dist`，**无需在电脑上安装 Node.js**，解压后依次运行 `scripts\setup.ps1` 与 `scripts\sync-plugin.ps1 -SkipBuild` 即可完成后端与思源插件部署。
+- **`package.zip`**：独立思源标准插件安装包，仅需单独更新/安装思源插件时下载并解压至 `<思源工作空间>/data/plugins/siyuan-textbook-workbench/` 即可。

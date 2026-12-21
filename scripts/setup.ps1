@@ -1,5 +1,6 @@
 ﻿param(
-    [switch]$ForceFrontend
+    [switch]$ForceFrontend,
+    [string]$NpmRegistry = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -59,7 +60,11 @@ if ((Test-Path $DistIndex) -and (-not $ForceFrontend)) {
     Write-Host "[3/3] Installing frontend npm dependencies & building bundle..." -ForegroundColor Cyan
     Push-Location (Join-Path $ProjectRoot "frontend")
     try {
-        npm install --cache $env:npm_config_cache --registry=https://registry.npmmirror.com --no-audit --no-fund
+        $NpmArgs = @("install", "--cache", $env:npm_config_cache, "--no-audit", "--no-fund")
+        if ($NpmRegistry.Trim()) {
+            $NpmArgs += "--registry=$($NpmRegistry.Trim())"
+        }
+        & npm @NpmArgs
         npm run build
     } finally {
         Pop-Location

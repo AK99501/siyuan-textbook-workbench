@@ -1,4 +1,8 @@
-﻿$ErrorActionPreference = "Stop"
+﻿param(
+    [switch]$SkipBuild
+)
+
+$ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 
 $env:npm_config_cache = Join-Path $ProjectRoot ".cache\npm"
@@ -16,15 +20,27 @@ if (Test-Path $EnvFile) {
     }
 }
 
-Write-Host "[1/2] Building SiYuan Launcher Plugin (tsc + esbuild)..." -ForegroundColor Cyan
-Push-Location (Join-Path $ProjectRoot "plugin")
-try {
-    npm run build
-} finally {
-    Pop-Location
+$DistDir = Join-Path $ProjectRoot "plugin\dist"
+$DistIndexJs = Join-Path $DistDir "index.js"
+$NpmCmd = Get-Command "npm" -ErrorAction SilentlyContinue
+
+if ($SkipBuild -or ((Test-Path $DistIndexJs) -and (-not $NpmCmd))) {
+    if (-not (Test-Path $DistIndexJs)) {
+        throw "未找到预编译插件产物 $DistIndexJs。请使用 prebuilt.zip 预构建包，或在安装 Node.js 18+ 后去掉 -SkipBuild 参数执行编译。"
+    }
+    Write-Host "[1/2] Skipping plugin build (using existing prebuilt plugin/dist bundle)..." -ForegroundColor Green
+} elseif (-not $NpmCmd) {
+    throw "未找到预编译插件产物 $DistIndexJs 且本机未检测到 Node.js/npm。请下载 prebuilt.zip / package.zip 或安装 Node.js 18+ 后重试。"
+} else {
+    Write-Host "[1/2] Building SiYuan Launcher Plugin (tsc + esbuild)..." -ForegroundColor Cyan
+    Push-Location (Join-Path $ProjectRoot "plugin")
+    try {
+        npm run build
+    } finally {
+        Pop-Location
+    }
 }
 
-$DistDir = Join-Path $ProjectRoot "plugin\dist"
 $TargetPluginDir = Join-Path $SiyuanDataDir "plugins\siyuan-textbook-workbench"
 
 Write-Host "[2/2] Syncing compiled plugin bundle (~25KB) to $TargetPluginDir ..." -ForegroundColor Cyan

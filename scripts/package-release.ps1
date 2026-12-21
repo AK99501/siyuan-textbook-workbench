@@ -8,6 +8,40 @@ $env:PYTHONPYCACHEPREFIX = Join-Path $ProjectRoot ".cache\pycache"
 $env:TEMP = Join-Path $ProjectRoot ".cache\tmp"
 $env:TMP = Join-Path $ProjectRoot ".cache\tmp"
 
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+function New-PosixZipFromDirectory {
+    param(
+        [Parameter(Mandatory = $true)][string]$SourceDir,
+        [Parameter(Mandatory = $true)][string]$DestinationZip
+    )
+    if (Test-Path $DestinationZip) {
+        Remove-Item -Path $DestinationZip -Force
+    }
+    $resolvedRoot = (Resolve-Path $SourceDir).Path.TrimEnd('\', '/')
+    $zipArchive = [System.IO.Compression.ZipFile]::Open(
+        $DestinationZip,
+        [System.IO.Compression.ZipArchiveMode]::Create
+    )
+    try {
+        $files = Get-ChildItem -Path $resolvedRoot -Recurse -File -Force
+        foreach ($file in $files) {
+            $relPath = $file.FullName.Substring($resolvedRoot.Length).TrimStart('\', '/')
+            # 强制将所有 zip 条目路径分隔符规范化为正斜杠 /，保障 macOS / Linux 解压兼容性
+            $posixEntryName = $relPath.Replace('\', '/')
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $zipArchive,
+                $file.FullName,
+                $posixEntryName,
+                [System.IO.Compression.CompressionLevel]::Optimal
+            )
+        }
+    } finally {
+        $zipArchive.Dispose()
+    }
+}
+
 $ReleaseDir = Join-Path $ProjectRoot "release"
 if (Test-Path $ReleaseDir) {
     Remove-Item -Path $ReleaseDir -Recurse -Force
@@ -30,9 +64,9 @@ try {
     Pop-Location
 }
 
-# 1. 思源标准插件包 package.zip
+# 1. 思源标准插件包 package.zip（统一正斜杠条目）
 $PluginZip = Join-Path $ReleaseDir "package.zip"
-Compress-Archive -Path (Join-Path $ProjectRoot "plugin\dist\*") -DestinationPath $PluginZip -Force
+New-PosixZipFromDirectory -SourceDir (Join-Path $ProjectRoot "plugin\dist") -DestinationZip $PluginZip
 
 # 2. 预构建开箱即用发行包 (含源码 + frontend/dist + plugin/dist，严格排除 .env / .venv / node_modules / data)
 Write-Host "[3/4] Assembling prebuilt release archive (strictly excluding .env, PDFs, caches)..." -ForegroundColor Cyan
@@ -74,7 +108,7 @@ foreach ($plItem in @("package.json", "package-lock.json", "tsconfig.json", "plu
 }
 
 $PrebuiltZip = Join-Path $ReleaseDir "siyuan-textbook-workbench-$Version-prebuilt.zip"
-Compress-Archive -Path (Join-Path $StageDir "*") -DestinationPath $PrebuiltZip -Force
+New-PosixZipFromDirectory -SourceDir $StageDir -DestinationZip $PrebuiltZip
 Remove-Item -Path $StageDir -Recurse -Force
 
 # 3. 纯净 Git 源码归档包
@@ -86,14 +120,18 @@ try {
     Pop-Location
 }
 
-# 4. 自动化防泄密安全审计：检查所有生成的 zip 条目绝不含 .env / .pdf / .log / sessions
-Write-Host "[4/4] Running automated secret & private-file audit on release archives..." -ForegroundColor Cyan
-Add-Type -AssemblyName System.IO.Compression.FileSystem
+# 4. 自动化防泄密与跨平台路径规范审计
+Write-Host "[4/4] Running automated secret, private-file & POSIX path audit on release archives..." -ForegroundColor Cyan
+$ForbiddenEntryPattern = '(^|[\\/])\.env(\.local)?$|(?i)\.pdf$|(?i)\.log$|data[\\/]sessions|data[\\/]cache'
+
 foreach ($zipFile in @($PluginZip, $PrebuiltZip, $SourceZip)) {
     $archive = [System.IO.Compression.ZipFile]::OpenRead($zipFile)
     try {
         foreach ($entry in $archive.Entries) {
-            if ($entry.FullName -match '(^|/)\.env$|(?i)\.pdf$|(?i)\.log$|data/sessions|data/cache') {
+            if ($entry.FullName.Contains('\')) {
+                throw "跨平台路径拦截：在压缩包 $zipFile 中检测到反斜杠条目: $($entry.FullName)"
+            }
+            if ($entry.FullName -match $ForbiddenEntryPattern) {
                 throw "安全拦截：在压缩包 $zipFile 中检测到禁止发布的私密/缓存条目: $($entry.FullName)"
             }
         }
