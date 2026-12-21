@@ -61,7 +61,12 @@
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\scripts\sync-plugin.ps1
    ```
-5. **运行各阶段自动化验收测试**：
+5. **一键构建开源发行包（自动剔除 `.env` 与本地缓存并执行防泄密校验）**：
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\package-release.ps1
+   ```
+   产物输出于 `release/` 目录（含思源插件安装包 `package.zip`、预编译开箱即用包与纯净源码包）。
+6. **运行各阶段自动化验收测试**：
    ```powershell
    .\backend\.venv\Scripts\python.exe .\backend\tests\verify_phase1.py
    .\backend\.venv\Scripts\python.exe .\backend\tests\verify_phase2.py

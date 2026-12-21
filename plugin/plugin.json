@@ -1,8 +1,8 @@
 {
   "name": "siyuan-textbook-workbench",
-  "author": "TextbookWorkbench",
-  "url": "https://github.com/OWNER/siyuan-textbook-workbench",
-  "version": "0.3.0",
+  "author": "AK99501",
+  "url": "https://github.com/AK99501/siyuan-textbook-workbench",
+  "version": "0.4.0",
   "minAppVersion": "3.1.0",
   "backends": ["windows", "linux", "darwin"],
   "frontends": ["desktop", "desktop-window", "browser-desktop"],

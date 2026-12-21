@@ -4,6 +4,7 @@
 
 # Local caches & temporary directories (strictly isolated on D:)
 .cache/
+release/
 data/cache/
 data/samples/*.pdf
 data/sessions/
