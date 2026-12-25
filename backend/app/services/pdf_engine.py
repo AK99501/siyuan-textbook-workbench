@@ -404,23 +404,26 @@ class PdfEngineService:
         def _scan(folder: Path, prefix: str, source: str) -> None:
             if not folder.is_dir():
                 return
-            found = sorted(
-                folder.rglob("*.pdf"),
-                key=lambda p: p.stat().st_mtime,
-                reverse=True,
-            )
-            for p in found:
-                if not p.is_file():
+            candidates: list[tuple[float, int, Path]] = []
+            for p in folder.rglob("*"):
+                if not p.is_file() or p.suffix.lower() != ".pdf":
                     continue
+                try:
+                    st = p.stat()
+                except OSError:
+                    continue
+                candidates.append((st.st_mtime, st.st_size, p))
+
+            candidates.sort(key=lambda item: item[0], reverse=True)
+            for mtime, size_bytes, p in candidates:
                 rel_sub = p.relative_to(folder).as_posix()
-                stat = p.stat()
                 results.append(
                     PdfListItem(
                         pdf=f"{prefix}/{rel_sub}",
                         source=source,  # type: ignore[arg-type]
                         name=p.name,
-                        size_mb=round(stat.st_size / (1024 * 1024), 2),
-                        mtime=round(stat.st_mtime, 2),
+                        size_mb=round(size_bytes / (1024 * 1024), 2),
+                        mtime=round(mtime, 2),
                     )
                 )
 

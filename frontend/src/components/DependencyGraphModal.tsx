@@ -167,6 +167,11 @@ export const DependencyGraphModal: React.FC<DependencyGraphModalProps> = ({
 
         <div className="graph-legend-bar">
           <span>左 → 右代表逻辑推导方向（基础定义 → 引理/定理 → 结论公式）；虚线框代表跨教材前置节点；点击任意节点立即推入右侧工作台。</span>
+          {graph?.warning && (
+            <div className="query-limit-banner inline" role="status">
+              {graph.warning}
+            </div>
+          )}
         </div>
 
         <div className="graph-canvas-scroll">

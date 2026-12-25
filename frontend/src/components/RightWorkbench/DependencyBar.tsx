@@ -39,6 +39,7 @@ export const DependencyBar: React.FC<DependencyBarProps> = ({
   const [busy, setBusy] = useState(false);
   const [crossQuery, setCrossQuery] = useState('');
   const [crossResults, setCrossResults] = useState<PromotedObjectItem[]>([]);
+  const [crossWarning, setCrossWarning] = useState<string | null>(null);
   const [crossLoading, setCrossLoading] = useState(false);
 
   // 打开选择器时自动拉取其他教材已转正的对象，支持跨书前置依赖关联
@@ -47,9 +48,11 @@ export const DependencyBar: React.FC<DependencyBarProps> = ({
     let cancelled = false;
     setCrossLoading(true);
     apiSearchCrossBookObjects(crossQuery, card.pdf)
-      .then((items) => {
+      .then((res) => {
         if (cancelled) return;
+        const items = res.objects || [];
         registerExternalObjects(items);
+        setCrossWarning(res.warning ?? null);
         setCrossResults(
           items.filter(
             (o) => o.block_id !== card.blockId && !card.deps.includes(o.block_id)
@@ -57,7 +60,10 @@ export const DependencyBar: React.FC<DependencyBarProps> = ({
         );
       })
       .catch(() => {
-        if (!cancelled) setCrossResults([]);
+        if (!cancelled) {
+          setCrossResults([]);
+          setCrossWarning(null);
+        }
       })
       .finally(() => {
         if (!cancelled) setCrossLoading(false);
@@ -292,6 +298,11 @@ export const DependencyBar: React.FC<DependencyBarProps> = ({
                 onChange={(e) => setCrossQuery(e.target.value)}
               />
             </div>
+            {crossWarning && (
+              <div className="query-limit-banner inline" role="status">
+                {crossWarning}
+              </div>
+            )}
             {crossLoading ? (
               <div className="dep-picker-empty">正在检索跨教材思源对象...</div>
             ) : crossResults.length === 0 ? (

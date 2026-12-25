@@ -14,9 +14,11 @@ from app.routers.pdf_router import router as pdf_router
 from app.routers.session_router import router as session_router
 from app.services.siyuan_client import SiyuanClientService
 
+APP_VERSION = "0.5.0"
+
 app = FastAPI(
     title="SiYuan Nonlinear Math Textbook Workbench API",
-    version="0.4.1",
+    version=APP_VERSION,
 )
 
 app.add_middleware(
@@ -45,7 +47,7 @@ def health_check(settings: Settings = Depends(get_settings)) -> HealthResponse:
     sy_ok = SiyuanClientService(settings).ping_quick()
     return HealthResponse(
         status="ok",
-        version="0.4.1",
+        version=APP_VERSION,
         siyuan_data_dir=str(settings.siyuan_data_dir),
         assets_dir_exists=settings.assets_dir.is_dir(),
         samples_dir_exists=settings.samples_dir.is_dir(),

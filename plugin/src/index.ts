@@ -13,6 +13,7 @@ import {
 import {
   fetchAvailableBooks,
   fetchPdfPageCount,
+  getPlatformScriptHints,
   openUrlInSystemBrowser,
   probeBackendHealth,
 } from './healthProbe';
@@ -455,12 +456,14 @@ export default class TextbookWorkbenchPlugin extends Plugin {
       },
     });
 
+    const scriptHints = getPlatformScriptHints();
     this.setting.addItem({
       title: '后台静默启动脚本路径',
-      description: 'Windows 本地 start-backend.cmd 完整路径',
+      description: scriptHints.settingDescription,
       createActionElement: () => {
         const input = document.createElement('input');
         input.className = 'b3-text-field fn__size200';
+        input.placeholder = scriptHints.settingPlaceholder;
         input.value = this.settings.launcherScriptPath;
         input.addEventListener('change', () => {
           this.settings.launcherScriptPath =

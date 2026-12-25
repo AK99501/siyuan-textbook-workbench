@@ -2,6 +2,7 @@ import type {
   AssistDerivationResponse,
   ContextCardItem,
   DependencyGraphResponse,
+  GlobalObjectSearchResponse,
   JumpStackNode,
   NormalizedBBox,
   ObjectDetailResponse,
@@ -165,14 +166,13 @@ export async function apiInspectPdfRegion(
 export async function apiSearchCrossBookObjects(
   query = '',
   excludePdf?: string
-): Promise<PromotedObjectItem[]> {
+): Promise<GlobalObjectSearchResponse> {
   const params = new URLSearchParams();
   if (query.trim()) params.set('q', query.trim());
   if (excludePdf) params.set('exclude_pdf', excludePdf);
-  const res = await requestJson<{ total: number; objects: PromotedObjectItem[] }>(
+  return requestJson<GlobalObjectSearchResponse>(
     `${API_BASE}/objects/search/all?${params.toString()}`
   );
-  return res.objects;
 }
 
 export async function apiGetDependencyGraph(

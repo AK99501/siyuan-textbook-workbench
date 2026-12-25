@@ -1798,3 +1798,18 @@ select {
 .graph-node-group {
   cursor: pointer;
 }
+
+.query-limit-banner {
+  margin: 4px 10px 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.query-limit-banner.inline {
+  margin: 6px 0 4px;
+}

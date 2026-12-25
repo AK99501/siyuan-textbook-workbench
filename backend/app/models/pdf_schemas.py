@@ -9,7 +9,7 @@ NormalizedPoint = tuple[float, float]
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "0.4.1"
+    version: str = "0.5.0"
     siyuan_data_dir: str
     assets_dir_exists: bool
     samples_dir_exists: bool

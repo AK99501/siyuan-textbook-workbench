@@ -101,6 +101,7 @@ export const LeftDrawer: React.FC = () => {
     indexDocId,
     indexDocHpath,
     objects,
+    objectsWarning,
     setSelectedNotebookId,
     refreshSiyuanStatus,
     loadObjectsForPdf,
@@ -345,6 +346,12 @@ export const LeftDrawer: React.FC = () => {
                 >
                   打开 <ExternalLink size={11} />
                 </a>
+              </div>
+            )}
+
+            {objectsWarning && (
+              <div className="query-limit-banner" role="status">
+                {objectsWarning}
               </div>
             )}
 

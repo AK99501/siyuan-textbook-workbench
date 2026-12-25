@@ -112,6 +112,19 @@ export interface ObjectListResponse {
   notebook_id: string | null;
   objects: PromotedObjectItem[];
   external_dep_objects?: PromotedObjectItem[];
+  total_count?: number;
+  limit?: number;
+  truncated?: boolean;
+  near_limit?: boolean;
+  warning?: string | null;
+}
+
+export interface GlobalObjectSearchResponse {
+  total: number;
+  objects: PromotedObjectItem[];
+  limit?: number;
+  truncated?: boolean;
+  warning?: string | null;
 }
 
 export interface PdfRegionInfoResponse {
@@ -146,6 +159,8 @@ export interface DependencyGraphResponse {
   pdf: string;
   nodes: GraphNodeItem[];
   edges: GraphEdgeItem[];
+  truncated?: boolean;
+  warning?: string | null;
 }
 
 export interface ReadingSessionItem {
@@ -184,6 +199,12 @@ export interface ObjectDetailResponse {
   upstream_deps: PromotedObjectItem[];
   dependents: PromotedObjectItem[];
   backlinks: BacklinkItem[];
+  dependents_limit?: number;
+  dependents_truncated?: boolean;
+  backlinks_total?: number;
+  backlinks_limit?: number;
+  backlinks_truncated?: boolean;
+  warning?: string | null;
 }
 
 /** 右侧多上下文工作台卡片 */

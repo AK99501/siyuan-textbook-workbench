@@ -44,6 +44,8 @@ interface ObjectsState {
   indexDocHpath: string | null;
   objects: PromotedObjectItem[];
   objectsById: Record<string, PromotedObjectItem>;
+  objectsTruncated: boolean;
+  objectsWarning: string | null;
   syncingIds: Record<string, boolean>;
   lastError: string | null;
 
@@ -80,6 +82,8 @@ export const useObjectsStore = create<ObjectsState>((set, get) => ({
   indexDocHpath: null,
   objects: [],
   objectsById: {},
+  objectsTruncated: false,
+  objectsWarning: null,
   syncingIds: {},
   lastError: null,
 
@@ -116,6 +120,8 @@ export const useObjectsStore = create<ObjectsState>((set, get) => ({
           ...buildMap(extObjs),
           ...buildMap(sorted),
         },
+        objectsTruncated: Boolean(res.truncated),
+        objectsWarning: res.warning ?? null,
         lastError: null,
       }));
       return [...sorted, ...extObjs];
@@ -124,6 +130,8 @@ export const useObjectsStore = create<ObjectsState>((set, get) => ({
       set({
         objects: [],
         objectsById: {},
+        objectsTruncated: false,
+        objectsWarning: null,
         indexDocId: null,
         indexDocHpath: null,
         lastError: err instanceof Error ? err.message : null,

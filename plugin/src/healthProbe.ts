@@ -69,10 +69,46 @@ export async function probeBackendHealth(
   }
 }
 
+export interface PlatformScriptHints {
+  isWindows: boolean;
+  scriptRelPath: string;
+  logRelPath: string;
+  settingDescription: string;
+  settingPlaceholder: string;
+}
+
+export function getPlatformScriptHints(userAgent?: string): PlatformScriptHints {
+  const ua = (
+    userAgent ??
+    (typeof navigator !== 'undefined' ? navigator.userAgent : '')
+  ).toLowerCase();
+  const isWindows = ua.includes('windows');
+  if (isWindows) {
+    return {
+      isWindows: true,
+      scriptRelPath: 'scripts\\start-backend.cmd',
+      logRelPath: '.cache\\backend.log',
+      settingDescription: 'Windows 本地 scripts\\start-backend.cmd 完整路径',
+      settingPlaceholder:
+        '例如：D:\\siyuan-textbook-workbench\\scripts\\start-backend.cmd',
+    };
+  }
+  return {
+    isWindows: false,
+    scriptRelPath: 'scripts/start-prod.sh',
+    logRelPath: '.cache/backend.log',
+    settingDescription:
+      'macOS / Linux 本地 scripts/start-prod.sh 完整路径（实验性・待实机验证）',
+    settingPlaceholder:
+      '例如：/home/user/siyuan-textbook-workbench/scripts/start-prod.sh',
+  };
+}
+
 export function silentStartBackendProcess(scriptPath: string): {
   started: boolean;
   error?: string;
 } {
+  const hints = getPlatformScriptHints();
   const req = getElectronRequire();
   if (!req) {
     return {
@@ -83,7 +119,7 @@ export function silentStartBackendProcess(scriptPath: string): {
   if (!scriptPath.trim()) {
     return {
       started: false,
-      error: '尚未配置后台启动脚本路径，请在插件设置中填写 scripts\\start-backend.cmd 的完整路径',
+      error: `尚未配置后台启动脚本路径，请在插件设置中填写 ${hints.scriptRelPath} 的完整路径`,
     };
   }
 
@@ -97,10 +133,7 @@ export function silentStartBackendProcess(scriptPath: string): {
       };
     }
 
-    const isWin =
-      typeof navigator !== 'undefined' &&
-      navigator.userAgent.toLowerCase().includes('windows');
-    const child = isWin
+    const child = hints.isWindows
       ? cp.spawn('cmd.exe', ['/c', scriptPath], {
           detached: true,
           windowsHide: true,
@@ -148,9 +181,10 @@ export async function ensureBackendReady(
     }
   }
 
+  const hints = getPlatformScriptHints();
   return {
     ok: false,
-    error: '后台启动超时（12s），请检查项目目录下 .cache\\backend.log',
+    error: `后台启动超时（12s），请检查项目目录下 ${hints.logRelPath}`,
   };
 }
 

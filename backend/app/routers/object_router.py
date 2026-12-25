@@ -45,6 +45,7 @@ def list_promoted_objects(
 def search_all_cross_book_objects(
     q: str = Query("", description="搜索关键词（匹配标签、书名、笔记或类型）"),
     exclude_pdf: str | None = Query(None, description="可选：排除当前教材自身，仅看跨书对象"),
+    limit: int | None = Query(None, ge=1, le=2000, description="可选：单次最大返回条数（默认 500）"),
     settings: Settings = Depends(get_settings),
     svc: SiyuanClientService = Depends(get_siyuan_service),
 ) -> GlobalObjectSearchResponse:
@@ -54,7 +55,7 @@ def search_all_cross_book_objects(
             _, excl_canonical, _ = resolve_safe_pdf_path(exclude_pdf, settings)
         except Exception:
             excl_canonical = exclude_pdf.strip()
-    return svc.search_all_objects(query=q, exclude_pdf=excl_canonical)
+    return svc.search_all_objects(query=q, exclude_pdf=excl_canonical, limit=limit)
 
 
 @router.post("/objects/promote", response_model=PromotedObjectItem)

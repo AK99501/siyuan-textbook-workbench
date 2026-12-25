@@ -42,8 +42,11 @@ if ($SkipBuild -or ((Test-Path $DistIndexJs) -and (-not $NpmCmd))) {
 }
 
 $TargetPluginDir = Join-Path $SiyuanDataDir "plugins\siyuan-textbook-workbench"
+$IndexKb = [math]::Max(0.1, [math]::Round((Get-Item $DistIndexJs).Length / 1KB, 1))
+$TotalBytes = (Get-ChildItem -Path $DistDir -Recurse -File | Measure-Object -Property Length -Sum).Sum
+$TotalKb = [math]::Max(0.1, [math]::Round($TotalBytes / 1KB, 1))
 
-Write-Host "[2/2] Syncing compiled plugin bundle (~25KB) to $TargetPluginDir ..." -ForegroundColor Cyan
+Write-Host "[2/2] Syncing compiled plugin bundle (index.js ${IndexKb}KB, total ${TotalKb}KB) to $TargetPluginDir ..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path $TargetPluginDir | Out-Null
 Copy-Item -Path (Join-Path $DistDir "*") -Destination $TargetPluginDir -Recurse -Force
 

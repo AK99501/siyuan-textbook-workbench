@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     backend_host: str = "127.0.0.1"
     backend_port: int = 8765
 
+    # v0.5.0: 思源 SQL 批量查询默认安全上限（可通过 .env 覆盖，触及上限时返回显式截断提示）
+    siyuan_object_list_limit: int = 2000
+    siyuan_global_search_limit: int = 500
+    siyuan_dependents_limit: int = 200
+    siyuan_backlinks_limit: int = 100
+
     # Phase 4 可选本地 OCR / AI 推导扩展点配置（默认使用内置零依赖启发式实现）
     ext_ocr_provider: str = "pymupdf_heuristic"
     ext_ocr_endpoint: str = "http://127.0.0.1:8502/predict"

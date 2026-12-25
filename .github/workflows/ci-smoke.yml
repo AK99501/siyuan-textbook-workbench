@@ -1,0 +1,99 @@
+# 轻量跨平台冒烟测试工作流（无需任何 Secrets，最小只读权限）
+# 提示：若仓库后续切换为私有仓库（Private），可按需注释掉下方的 `macos-latest` 以节省 GitHub Actions 免费额度。
+name: Cross-Platform Smoke CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          # 若仓库设为私有，可注释掉 macos-latest 以节省免费分钟数
+          - macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify POSIX shell syntax (sh -n) & LF line endings
+        shell: sh
+        run: |
+          set -eu
+          for f in scripts/setup.sh scripts/sync-plugin.sh scripts/start-prod.sh; do
+            echo "Checking $f ..."
+            sh -n "$f"
+            if LC_ALL=C grep -q "$(printf '\r')" "$f"; then
+              echo "ERROR: CRLF detected in $f" >&2
+              exit 1
+            fi
+          done
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build Frontend production bundle
+        shell: sh
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Build SiYuan Launcher Plugin bundle
+        shell: sh
+        working-directory: plugin
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Verify start-prod.sh fail-fast before setup (logs clear Chinese error)
+        shell: sh
+        run: |
+          set -eu
+          if sh scripts/start-prod.sh; then
+            echo "ERROR: start-prod.sh should fail fast when .env/.venv is missing" >&2
+            exit 1
+          fi
+          test -s .cache/backend.log
+          grep -q "启动失败" .cache/backend.log
+          cat .cache/backend.log
+
+      - name: Run setup.sh & sync-plugin.sh --skip-build against isolated mock SiYuan dir
+        shell: sh
+        run: |
+          set -eu
+          MOCK_SY_DIR="$PWD/.cache/ci_siyuan_data"
+          mkdir -p "$MOCK_SY_DIR/assets"
+          SIYUAN_DATA_DIR="$MOCK_SY_DIR" sh scripts/setup.sh
+          if grep -q 'C:\\' .env; then
+            echo "ERROR: Windows path leaked into .env" >&2
+            exit 1
+          fi
+          sh scripts/sync-plugin.sh --skip-build
+          test -f "$MOCK_SY_DIR/plugins/siyuan-textbook-workbench/plugin.json"
+
+      - name: Run headless cross-platform checks (v0.5.0 units + Phase 1 + Phase 3)
+        shell: sh
+        run: |
+          set -eu
+          ./backend/.venv/bin/python ./backend/tests/verify_v050_units.py
+          ./backend/.venv/bin/python ./backend/tests/verify_phase1.py
+          ./backend/.venv/bin/python ./backend/tests/verify_phase3.py

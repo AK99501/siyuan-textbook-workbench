@@ -1,12 +1,16 @@
 # 非线性数学教材阅读工作台 · SiYuan Textbook Workbench
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v0.4.1-2563eb?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v0.5.0-2563eb?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/SiYuan-%E2%89%A53.1.0-059669?style=flat-square" alt="SiYuan >= 3.1.0" />
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/Offline-PDF.js%20%2B%20KaTeX-7c3aed?style=flat-square" alt="100% Offline" />
   <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" />
 </p>
+
+> **平台实测范围与数据安全边界声明**：
+> - **实测状态**：当前仅在 **Windows 10/11** 完成完整实机闭环验证；**Linux 与 macOS 发行包目前属于实验性（Experimental / 待实机验证）状态**，建议首次先在测试笔记本试用。另请注意：Linux 沙箱版思源（Flatpak / Snap / 受限 AppImage）可能限制子进程自动拉起脚本及 `siyuan://` 协议回跳，建议在宿主机终端手动运行 `sh scripts/start-prod.sh`。
+> - **数据安全与回滚方式**：原教材 PDF 全程 `100%` 只读；自动解析缓存与阅读会话严格隔离在项目目录 `data/` 与 `.cache/` 下；思源笔记内仅在你主动点击「转正思源 / 保存笔记 / 关联依赖」时写入独立 `/教材工作台/{书名} - 结构索引` 文档。因后台 `uvicorn` 采用分离进程（detached）拉起，关闭思源后 `127.0.0.1:8765` 通常仍会驻留后台；如遇任何异常，在思源中停用本插件并结束占用 `127.0.0.1:8765` 的后台 Python/`uvicorn` 进程即可彻底恢复原状。
 
 > **把阅读器从“线性翻页器”升级为以数理逻辑依赖为骨架的非线性阅读系统**——读者不是在物理页码间来回翻找，而是在**公式、定义、定理、目录与思源笔记**构成的知识网络中并置推演，同时始终保持原文阅读现场不丢失。
 
@@ -88,11 +92,13 @@ flowchart LR
 
 ## 四、 快速开始
 
-### 方式 A：普通用户（下载预构建包 `prebuilt.zip`，无需安装 Node.js！）
+### 方式 A：普通用户（按系统下载预构建发行包，无需安装 Node.js！）
+
+#### Windows（已实机验证 · 推荐）
 
 1. **环境准备**：已安装 **思源笔记桌面端**（`≥ 3.1.0`）与 **Python `3.10+`**。
 2. **下载与一键初始化**：
-   - 前往 [GitHub Releases](https://github.com/AK99501/siyuan-textbook-workbench/releases) 下载 `siyuan-textbook-workbench-v0.4.1-prebuilt.zip` 并解压到本地目录（建议路径不含特殊符号）；
+   - 前往 [GitHub Releases](https://github.com/AK99501/siyuan-textbook-workbench/releases) 下载 `siyuan-textbook-workbench-v0.5.0-windows-prebuilt.zip` 并解压到本地目录（建议路径不含特殊符号）；
    - 在解压目录打开 PowerShell 执行初始化（会自动创建虚拟环境、安装轻量 Python 依赖并生成默认 `.env`）：
      ```powershell
      powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
@@ -101,16 +107,38 @@ flowchart LR
    - 打开根目录生成的 `.env`，确认 `SIYUAN_DATA_DIR` 指向你的思源工作空间 `data` 目录；
    - 如思源开启了 API 鉴权，从 **思源 → 设置 → 关于 → API token** 复制填入 `SIYUAN_API_TOKEN=`。
 4. **安装并启用思源插件**：
-   - `prebuilt.zip` 已内置编译好的插件产物（无需 Node.js），直接执行：
+   - 预构建包已内置编译好的插件产物（无需 Node.js），直接执行：
      ```powershell
      powershell -ExecutionPolicy Bypass -File .\scripts\sync-plugin.ps1 -SkipBuild
      ```
-     （或手动将解压目录下的 `plugin\dist\*` 复制到 `<思源 data 目录>\plugins\siyuan-textbook-workbench\`；若从 GitHub Releases 单独下载了 `package.zip`，则将 `package.zip` 解压至该插件目录即可）；
+     （或将 Releases 中的通用 `package.zip` 解压至 `<思源 data 目录>\plugins\siyuan-textbook-workbench\`）；
    - 在思源桌面端打开 **设置 → 集市 → 已下载 → 插件**，启用 **「非线性数学教材阅读工作台」**；
-   - 打开该插件设置，将 **「后台静默启动脚本路径」** 填入本机 `<解压目录>\scripts\start-backend.cmd`（macOS / Linux 填 `<解压目录>/scripts/start-prod.sh`）。
+   - 打开该插件设置，将 **「后台静默启动脚本路径」** 填入本机 `<解压目录>\scripts\start-backend.cmd`。
 5. **开始阅读**：
    - 在思源笔记中**右键任意 `.pdf` 链接 → 「在教材工作台打开」**（或点击思源右上角顶栏书本图标）——插件将自动无黑框拉起本地 `127.0.0.1:8765` 服务并在思源标签页内打开工作台！
    - 也可单独运行 `powershell -ExecutionPolicy Bypass -File .\scripts\start-prod.ps1` 在任意浏览器访问 `http://127.0.0.1:8765`。
+
+#### Linux / macOS（实验性 · 待实机验证，建议先在测试笔记本试用）
+
+1. 前往 [GitHub Releases](https://github.com/AK99501/siyuan-textbook-workbench/releases) 按系统下载：
+   - Linux：`siyuan-textbook-workbench-v0.5.0-linux-prebuilt.tar.gz`
+   - macOS：`siyuan-textbook-workbench-v0.5.0-macos-prebuilt.tar.gz`
+2. 解压（归档外层已包裹独立目录，不会散落当前文件夹）并初始化环境（免 Node.js）：
+   ```sh
+   tar -xzf siyuan-textbook-workbench-v0.5.0-linux-prebuilt.tar.gz
+   cd siyuan-textbook-workbench-v0.5.0-linux
+
+   # 1. 创建 backend/.venv、安装 Python 依赖并生成 .env
+   sh scripts/setup.sh
+   # 请编辑 .env，将 SIYUAN_DATA_DIR 改为思源「设置 -> 关于 -> 工作空间路径」下的真实 data 目录并填入 API Token
+
+   # 2. 免 Node.js 直接同步思源插件
+   sh scripts/sync-plugin.sh --skip-build
+
+   # 3. 手动启动或将该脚本完整路径填入思源插件设置（start-prod.sh 仅负责秒级启动已就绪的 uvicorn）
+   sh scripts/start-prod.sh
+   ```
+   > 排查提示：若插件自动拉起超时，请查看项目目录下的 `.cache/backend.log` 获取明确中文诊断信息。
 
 ### 方式 B：开发者（从源码克隆构建）
 

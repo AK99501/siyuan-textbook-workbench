@@ -93,11 +93,19 @@ class ObjectListResponse(BaseModel):
     notebook_id: str | None = None
     objects: list[PromotedObjectItem] = Field(default_factory=list)
     external_dep_objects: list[PromotedObjectItem] = Field(default_factory=list)
+    total_count: int = 0
+    limit: int = 2000
+    truncated: bool = False
+    near_limit: bool = False
+    warning: str | None = None
 
 
 class GlobalObjectSearchResponse(BaseModel):
     total: int
     objects: list[PromotedObjectItem] = Field(default_factory=list)
+    limit: int = 500
+    truncated: bool = False
+    warning: str | None = None
 
 
 class GraphNodeItem(BaseModel):
@@ -122,6 +130,8 @@ class DependencyGraphResponse(BaseModel):
     pdf: str
     nodes: list[GraphNodeItem] = Field(default_factory=list)
     edges: list[GraphEdgeItem] = Field(default_factory=list)
+    truncated: bool = False
+    warning: str | None = None
 
 
 class PromoteObjectRequest(BaseModel):
@@ -155,3 +165,9 @@ class ObjectDetailResponse(BaseModel):
     upstream_deps: list[PromotedObjectItem] = Field(default_factory=list)
     dependents: list[PromotedObjectItem] = Field(default_factory=list)
     backlinks: list[BacklinkItem] = Field(default_factory=list)
+    dependents_limit: int = 200
+    dependents_truncated: bool = False
+    backlinks_total: int = 0
+    backlinks_limit: int = 100
+    backlinks_truncated: bool = False
+    warning: str | None = None
